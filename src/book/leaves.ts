@@ -39,9 +39,7 @@ export function visiblePages(leaves: Leaf[], position: number): number[] {
   return [leaves[position - 1]?.b, leaves[position]?.a].filter((p): p is number => p != null);
 }
 
-/** Whether a step in reading order is possible from the current focus. */
-export function canStep(leaves: Leaf[], position: number, focus: 1 | -1 | null, dir: 1 | -1): boolean {
-  if (focus === null) return dir === 1 ? canTurnForward(leaves, position) : canTurnBack(position);
-  if (dir === 1) return focus === -1 ? leaves[position]?.a != null : canTurnForward(leaves, position);
-  return focus === 1 ? leaves[position - 1]?.b != null : canTurnBack(position);
+/** Whether Next or Previous can turn a leaf from this position. */
+export function canStep(leaves: Leaf[], position: number, dir: 1 | -1): boolean {
+  return dir === 1 ? canTurnForward(leaves, position) : canTurnBack(position);
 }

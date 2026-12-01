@@ -7,10 +7,10 @@ import { TurnEngine } from "@/turn/turn";
 import { useTurnInput } from "@/turn/gesture";
 import { Book, LIGHT_DIR } from "./Book";
 import { CameraRig } from "./CameraRig";
+import { MakkahEnvironment } from "./environment/MakkahEnvironment";
+import { HAZE } from "./environment/layout";
 import { PAGE_H, PAGE_W } from "./geometry";
 import { Room, Stand } from "./Stand";
-
-const GROUND = "#0e0d0c";
 
 function Scene() {
   const engine = useMemo(() => new TurnEngine(PAGE_W, PAGE_H), []);
@@ -19,30 +19,33 @@ function Scene() {
   const right = useRef<THREE.Group>(null);
   useTurnInput(engine, ink, left, right);
 
-  const key = LIGHT_DIR.clone().multiplyScalar(6);
+  // Page shader light stays as LIGHT_DIR; the court key is a separate sun.
+  const pageKey = LIGHT_DIR.clone().multiplyScalar(6);
 
   return (
     <>
-      <color attach="background" args={[GROUND]} />
-      <fog attach="fog" args={[GROUND, 3.2, 8]} />
-      <ambientLight color="#7a5c44" intensity={0.7} />
+      <color attach="background" args={[HAZE]} />
+      <fog attach="fog" args={[HAZE, 12, 34]} />
+      <ambientLight color="#b5a790" intensity={0.85} />
+      {/* Daylight from the open court, in front and above the book. */}
       <directionalLight
-        color="#ffd7a3"
-        intensity={1.8}
-        position={key.toArray()}
+        color="#fff6e8"
+        intensity={1.55}
+        position={[0.4, 5.2, -4.2]}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-near={1}
-        shadow-camera-far={16}
-        shadow-camera-left={-2.4}
-        shadow-camera-right={2.4}
-        shadow-camera-top={2.4}
-        shadow-camera-bottom={-2.4}
+        shadow-camera-far={22}
+        shadow-camera-left={-4}
+        shadow-camera-right={4}
+        shadow-camera-top={4}
+        shadow-camera-bottom={-4}
         shadow-bias={-0.0004}
       />
+      {/* Weaker lamp so the pages keep a warm pool without fighting the court. */}
       <spotLight
         color="#ffc27a"
-        intensity={18}
+        intensity={8}
         position={[0.15, 3.4, 0.8]}
         angle={0.55}
         penumbra={0.7}
@@ -50,7 +53,9 @@ function Scene() {
         decay={2}
         castShadow={false}
       />
-      <directionalLight color="#8aa0b8" intensity={0.35} position={[1.4, 1.6, -2.6]} />
+      {/* Soft fill from the page-key side so the stand’s near faces stay readable. */}
+      <directionalLight color="#ffe8c8" intensity={0.45} position={pageKey.toArray()} />
+      <MakkahEnvironment />
       <Room />
       <Stand />
       <Book engine={engine} ink={ink} left={left} right={right} />

@@ -4,14 +4,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { STAND } from "./geometry";
 import { boardShape } from "./standShape";
-import {
-  contactShadowTexture,
-  diamondKilimTexture,
-  floorKilimTexture,
-  stripedKilimTexture,
-  WOOD,
-  woodBoardTexture,
-} from "./textures";
+import { contactShadowTexture, floorKilimTexture, WOOD, woodBoardTexture } from "./textures";
 
 /** Two carved boards crossing in an X, half-lapped where they meet, pegged with a dowel. */
 export function Stand() {
@@ -81,49 +74,28 @@ export function Stand() {
 }
 
 /**
- * Textile room: one bordered kilim under the rehal, two hangings flanking the
- * open book, dark void past the fringe and behind the pages.
+ * Near stage only: madder carpet under the rehal and its contact shadow.
+ * The Makkah world lives in MakkahEnvironment.
  */
 export function Room() {
-  const { floor, leftHang, rightHang, shadow } = useMemo(() => {
+  const { carpet, shadow } = useMemo(() => {
     return {
-      floor: new THREE.MeshLambertMaterial({ map: floorKilimTexture() }),
-      leftHang: new THREE.MeshLambertMaterial({ map: diamondKilimTexture() }),
-      rightHang: new THREE.MeshLambertMaterial({ map: stripedKilimTexture() }),
+      carpet: new THREE.MeshLambertMaterial({ map: floorKilimTexture() }),
       shadow: new THREE.MeshBasicMaterial({
         map: contactShadowTexture(),
         transparent: true,
         depthWrite: false,
-        opacity: 0.7,
+        opacity: 0.55,
         color: "#000000",
       }),
     };
   }, []);
 
-  // Floor: fringe toward the camera (+Z). Hangings sit beside the spread so the
-  // wall directly behind the pages stays empty; fog eats their outer edges.
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.35]} material={floor} receiveShadow>
-        <planeGeometry args={[4.2, 4.8]} />
-      </mesh>
-      <mesh
-        position={[-1.58, 1.05, -0.42]}
-        rotation={[0, 0.18, 0]}
-        material={leftHang}
-        castShadow
-        receiveShadow
-      >
-        <planeGeometry args={[1.15, 2.1]} />
-      </mesh>
-      <mesh
-        position={[1.58, 1.05, -0.42]}
-        rotation={[0, -0.18, 0]}
-        material={rightHang}
-        castShadow
-        receiveShadow
-      >
-        <planeGeometry args={[0.9, 2.1]} />
+      {/* Depth stops short of the balcony rail so the rug doesn’t hang over the court. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.05]} material={carpet} receiveShadow>
+        <planeGeometry args={[3.8, 4.6]} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} material={shadow} scale={[2.2, 1.7, 1]}>
         <planeGeometry args={[1, 1]} />

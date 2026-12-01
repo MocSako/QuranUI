@@ -211,7 +211,7 @@ export function floorKilimTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** Orange diamond lattice for the hanging that flanks the book on the left. */
+/** Orange diamond lattice for the left panel of the textile wrap. */
 export function diamondKilimTexture(): THREE.CanvasTexture {
   const W = 768;
   const H = 1024;
@@ -257,7 +257,56 @@ export function diamondKilimTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Narrow indigo / cream / saffron striped kilim for the hanging on the right.
+ * Quieter madder / indigo field for the back of the textile wrap — present,
+ * but softer than the flanking diamond and stripe panels.
+ */
+export function backKilimTexture(): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 1024;
+  const [c, ctx] = canvas(W, H);
+  const rnd = random(6103);
+  const border = 40;
+
+  ctx.fillStyle = KILIM.ink;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = KILIM.field;
+  ctx.fillRect(border, border, W - border * 2, H - border * 2);
+
+  ctx.strokeStyle = KILIM.indigo;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(border + 10, border + 10, W - (border + 10) * 2, H - (border + 10) * 2);
+  ctx.strokeStyle = KILIM.saffron;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(border + 22, border + 22, W - (border + 22) * 2, H - (border + 22) * 2);
+  ctx.globalAlpha = 1;
+
+  const left = border + 36;
+  const right = W - border - 36;
+  const top = border + 36;
+  const bot = H - border - 36;
+  const step = 72;
+  for (let y = top + step / 2; y < bot; y += step) {
+    for (let x = left + step / 2; x < right; x += step) {
+      diamond(ctx, x, y, 11, KILIM.indigo, KILIM.ink, 1.2);
+      diamond(ctx, x, y, 4.5, KILIM.field, KILIM.saffron, 1);
+    }
+  }
+
+  for (let i = 0; i < 700; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? KILIM.ink : KILIM.indigo;
+    ctx.globalAlpha = 0.04 + rnd() * 0.06;
+    ctx.fillRect(left + rnd() * (right - left), top + rnd() * (bot - top), 1 + rnd() * 2, 1);
+  }
+  ctx.globalAlpha = 1;
+
+  const t = softMap(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/**
+ * Narrow indigo / cream / saffron striped kilim for the right wrap panel.
  * Stripe widths are uneven, like a hand-woven banded kilim.
  */
 export function stripedKilimTexture(): THREE.CanvasTexture {

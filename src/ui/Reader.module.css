@@ -19,7 +19,7 @@
   padding: 0 var(--gutter);
 }
 
-/* Controls are asked for, not shown: they fade after a pause and on a tap. */
+/* The bar fades on its own until Hide or Show bar pins it. */
 .bar,
 .foot {
   position: absolute;
@@ -30,7 +30,8 @@
 }
 
 .bar[data-visible="false"]:not(:focus-within),
-.foot[data-visible="false"] {
+.foot[data-visible="false"],
+.bar[data-locked="true"] {
   opacity: 0;
   pointer-events: none;
 }
@@ -133,6 +134,67 @@
   background: var(--surface);
   color: #6f6c69;
   cursor: default;
+}
+
+.reveal,
+.sit {
+  position: absolute;
+  z-index: 10;
+  height: var(--control-height);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.reveal {
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.sit {
+  top: calc(10px + env(safe-area-inset-top));
+  right: var(--gutter);
+}
+
+.reveal:hover,
+.sit:hover,
+.padKey:hover {
+  background: var(--raised);
+}
+
+.movePad {
+  position: absolute;
+  z-index: 7;
+  left: 16px;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 6px;
+}
+
+.padKey {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-small);
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: none;
+}
+
+@media (pointer: fine) {
+  .movePad {
+    display: none;
+  }
 }
 
 .foot {

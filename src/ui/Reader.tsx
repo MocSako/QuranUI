@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { canStep, visiblePages } from "@/book/leaves";
 import { BASMALA, BASMALA_ENGLISH, BOOK_PAGES, MUSHAF_PAGES, juzForPage, showsBasmala } from "@/book/samplePages";
+import { setPadKey } from "@/scene/moveInput";
 import { useReader } from "@/state/reader";
 import { Index } from "./Index";
 import styles from "./Reader.module.css";
@@ -11,6 +12,40 @@ import styles from "./Reader.module.css";
 const BookScene = dynamic(() => import("@/scene/BookScene"), { ssr: false });
 
 const BAR_IDLE_MS = 4000;
+
+function PadKey({ code, label, children }: { code: string; label: string; children: string }) {
+  return (
+    <button
+      type="button"
+      className={styles.padKey}
+      aria-label={label}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setPadKey(code, true);
+      }}
+      onPointerUp={() => setPadKey(code, false)}
+      onPointerCancel={() => setPadKey(code, false)}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MovePad() {
+  return (
+    <div className={styles.movePad} role="group" aria-label="Move through the courtyard">
+      <span />
+      <PadKey code="KeyW" label="Forward">↑</PadKey>
+      <span />
+      <PadKey code="KeyA" label="Left">←</PadKey>
+      <PadKey code="KeyS" label="Back">↓</PadKey>
+      <PadKey code="KeyD" label="Right">→</PadKey>
+      <PadKey code="KeyQ" label="Lower">Down</PadKey>
+      <span />
+      <PadKey code="KeyE" label="Rise">Up</PadKey>
+    </div>
+  );
+}
 
 function Mark() {
   return (
@@ -25,7 +60,10 @@ export function Reader() {
   const leaves = useReader((s) => s.leaves);
   const position = useReader((s) => s.position);
   const focus = useReader((s) => s.focus);
+  const turning = useReader((s) => s.turning);
+  const exploring = useReader((s) => s.exploring);
   const barVisible = useReader((s) => s.barVisible);
+  const navLock = useReader((s) => s.navLock);
   const requestTurn = useReader((s) => s.requestTurn);
   const barRef = useRef<HTMLElement>(null);
   const [showEnglish, setShowEnglish] = useState(true);
@@ -41,8 +79,8 @@ export function Reader() {
   const meta = first
     ? `${first.meaning} · page ${position} of ${MUSHAF_PAGES} · juz ${juz}`
     : "";
-  const canNext = canStep(leaves, position, focus, 1);
-  const canPrev = canStep(leaves, position, focus, -1);
+  const canNext = canStep(leaves, position, 1);
+  const canPrev = canStep(leaves, position, -1);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -57,6 +95,7 @@ export function Reader() {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (e.key === "Escape") {
         if (indexOpen) setIndexOpen(false);
+        else if (useReader.getState().exploring) useReader.getState().setExploring(false);
         else useReader.getState().clearFocus();
         e.preventDefault();
         return;
@@ -67,6 +106,10 @@ export function Reader() {
         return;
       }
       if (indexOpen || typing) return;
+      if (useReader.getState().exploring) {
+        if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
+        return;
+      }
       // A right-bound book: the next page lies to the left.
       if (e.key === "ArrowLeft" || e.key === "PageDown") requestTurn(1);
       else if (e.key === "ArrowRight" || e.key === "PageUp") requestTurn(-1);
@@ -79,6 +122,7 @@ export function Reader() {
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
+      if (useReader.getState().navLock === "hidden") return;
       if (e.pointerType === "mouse" && e.clientY < 96) useReader.getState().showBar();
     };
     window.addEventListener("pointermove", onMove);
@@ -86,13 +130,13 @@ export function Reader() {
   }, []);
 
   useEffect(() => {
-    if (!barVisible || indexOpen) return;
+    if (navLock !== "auto" || !barVisible || indexOpen) return;
     const id = window.setTimeout(() => {
       if (barRef.current?.matches(":hover, :focus-within")) return;
       useReader.getState().hideBar();
     }, BAR_IDLE_MS);
     return () => window.clearTimeout(id);
-  }, [barVisible, position, focus, indexOpen]);
+  }, [navLock, barVisible, position, focus, indexOpen]);
 
   return (
     <main className={styles.reader} data-english={showEnglish || undefined}>
@@ -100,7 +144,32 @@ export function Reader() {
         <BookScene label={`An open mushaf on a wooden rehal, showing ${title || "the Quran"}`} />
       </div>
 
-      <header ref={barRef} className={styles.bar} data-visible={barVisible || indexOpen} onFocus={() => useReader.getState().showBar()}>
+      {!(barVisible || indexOpen) && (
+        <button
+          type="button"
+          className={styles.reveal}
+          aria-controls="reader-bar"
+          aria-expanded={false}
+          onClick={() => useReader.getState().setNavLock("shown")}
+        >
+          Show bar
+        </button>
+      )}
+      {exploring && !(barVisible || indexOpen) && (
+        <button type="button" className={styles.sit} onClick={() => useReader.getState().setExploring(false)}>
+          Sit
+        </button>
+      )}
+      {exploring && <MovePad />}
+
+      <header
+        ref={barRef}
+        id="reader-bar"
+        className={styles.bar}
+        data-visible={barVisible || indexOpen}
+        data-locked={navLock === "hidden" && !indexOpen ? true : undefined}
+        onFocus={() => useReader.getState().showBar()}
+      >
         <div className={styles.inner}>
           <span className={styles.brand}>
             <Mark />
@@ -121,6 +190,27 @@ export function Reader() {
               onClick={() => setShowEnglish((on) => !on)}
             >
               English
+            </button>
+            <button
+              type="button"
+              className={styles.secondary}
+              aria-pressed={exploring}
+              disabled={turning !== null}
+              onClick={() => useReader.getState().setExploring(!exploring)}
+            >
+              {exploring ? "Sit" : "Walk"}
+            </button>
+            <button
+              type="button"
+              className={styles.secondary}
+              aria-controls="reader-bar"
+              aria-expanded
+              onClick={(e) => {
+                e.currentTarget.blur();
+                useReader.getState().setNavLock("hidden");
+              }}
+            >
+              Hide
             </button>
             <button type="button" className={styles.secondary} onClick={() => requestTurn(-1)} disabled={!canPrev}>
               Previous page
@@ -154,7 +244,11 @@ export function Reader() {
 
       <footer className={styles.foot} data-visible={barVisible}>
         <div className={styles.inner}>
-          <p className={styles.hint}>Tap a page to read it. While it is open, drag it from the outer edge in toward the spine to turn it.</p>
+          <p className={styles.hint}>
+            {exploring
+              ? "Drag to look. W A S D or the arrows move, Q and E lower and rise, Shift hurries. Esc sits you back down."
+              : "Tap a page to read it. While it is open, drag it from the outer edge in toward the spine to turn it."}
+          </p>
           <p className={styles.credit}>
             Arabic text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Transliteration:{" "}
             <a href="https://www.allahsword.com">AllahsWord.com</a>, with permission. English: M. A. S. Abdel Haleem,

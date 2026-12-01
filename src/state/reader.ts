@@ -5,6 +5,9 @@ import type { TurnSide } from "@/turn/turn";
 
 export type TurnRequest = { side: TurnSide; id: number } | null;
 
+/** `auto` fades the bar. `shown` and `hidden` stay until the reader changes them. */
+export type NavLock = "auto" | "shown" | "hidden";
+
 interface ReaderState {
   leaves: Leaf[];
   position: number;
@@ -17,6 +20,10 @@ interface ReaderState {
   /** Applied in `land` so a turn from a zoomed page finishes on the new page. */
   pendingFocus: TurnSide | null;
   barVisible: boolean;
+  /** Whether the top bar follows the idle fade or stays put. */
+  navLock: NavLock;
+  /** Free walk through the courtyard. The seated camera is off while this is set. */
+  exploring: boolean;
   reducedMotion: boolean;
   texturesReady: boolean;
 
@@ -32,6 +39,8 @@ interface ReaderState {
   goToJuz: (n: number) => void;
   showBar: () => void;
   hideBar: () => void;
+  setNavLock: (lock: NavLock) => void;
+  setExploring: (on: boolean) => void;
   setReducedMotion: (on: boolean) => void;
   setTexturesReady: () => void;
 }
@@ -44,6 +53,8 @@ export const useReader = create<ReaderState>((set, get) => ({
   focus: null,
   pendingFocus: null,
   barVisible: true,
+  navLock: "auto",
+  exploring: false,
   reducedMotion: false,
   texturesReady: false,
 
@@ -66,22 +77,19 @@ export const useReader = create<ReaderState>((set, get) => ({
     if (allowed) set({ request: { side, id: Date.now() } });
   },
   clearRequest: () => set({ request: null }),
-  focusPage: (side) => set({ focus: side, barVisible: false }),
-  clearFocus: () => set({ focus: null, pendingFocus: null, barVisible: true }),
+  focusPage: (side) => set((s) => ({ focus: side, barVisible: s.navLock === "shown" })),
+  clearFocus: () =>
+    set((s) => ({
+      focus: null,
+      pendingFocus: null,
+      barVisible: s.navLock !== "hidden",
+    })),
   step: (dir) => {
     const s = get();
     if (s.focus === null || s.turning !== null || s.request !== null) return;
-    if (!canStep(s.leaves, s.position, s.focus, dir)) return;
-    if (s.focus === -1 && dir === 1) {
-      set({ focus: 1, barVisible: false });
-      return;
-    }
-    if (s.focus === 1 && dir === -1) {
-      set({ focus: -1, barVisible: false });
-      return;
-    }
+    if (!canStep(s.leaves, s.position, dir)) return;
     const side: TurnSide = dir;
-    set({ focus: null, pendingFocus: dir === 1 ? -1 : 1, request: { side, id: Date.now() }, barVisible: false });
+    set({ pendingFocus: s.focus, request: { side, id: Date.now() }, barVisible: s.navLock === "shown" });
   },
   goToPosition: (mushafPage) => {
     const page = Math.max(1, Math.min(MUSHAF_PAGES, Math.round(mushafPage)));
@@ -101,8 +109,21 @@ export const useReader = create<ReaderState>((set, get) => ({
     const juz = JUZ[n - 1];
     if (juz) get().goToPosition(juz.page);
   },
-  showBar: () => set({ barVisible: true }),
-  hideBar: () => set({ barVisible: false }),
+  showBar: () => {
+    if (get().navLock === "hidden") return;
+    set({ barVisible: true });
+  },
+  hideBar: () => {
+    if (get().navLock === "shown") return;
+    set({ barVisible: false });
+  },
+  setNavLock: (navLock) => set({ navLock, barVisible: navLock !== "hidden" }),
+  setExploring: (exploring) =>
+    set((s) => ({
+      exploring,
+      focus: exploring ? null : s.focus,
+      pendingFocus: exploring ? null : s.pendingFocus,
+    })),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
   setTexturesReady: () => set({ texturesReady: true }),
 }));

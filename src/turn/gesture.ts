@@ -149,6 +149,7 @@ export function useTurnInput(
     ({ first, last, tap, xy, initial, velocity: [vx], direction: [dx], event }) => {
       event?.preventDefault?.();
       const s = useReader.getState();
+      if (s.exploring) return;
 
       if (tap) {
         if (grab.current) {
@@ -214,7 +215,8 @@ export function useTurnInput(
       if (s.reducedMotion) {
         if (last) {
           if (travel > 0.08 * PAGE_W || flick) {
-            if (useReader.getState().focus !== null) useReader.setState({ pendingFocus: held.side === 1 ? -1 : 1 });
+            const focus = useReader.getState().focus;
+            if (focus !== null) useReader.setState({ pendingFocus: focus });
             startCrossfade(held.side);
           }
           grab.current = null;
@@ -229,8 +231,9 @@ export function useTurnInput(
       engine.drag({ d: qD, y: leafY }, performance.now());
       if (last) {
         engine.release(flick, performance.now(), tuning.commitProgress);
-        if (engine.phase === "settling" && useReader.getState().focus !== null) {
-          useReader.setState({ pendingFocus: held.side === 1 ? -1 : 1 });
+        const focus = useReader.getState().focus;
+        if (engine.phase === "settling" && focus !== null) {
+          useReader.setState({ pendingFocus: focus });
         }
         grab.current = null;
         pending.current = null;
