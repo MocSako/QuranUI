@@ -82,11 +82,15 @@ interface WalkScratch {
   book: THREE.Vector3;
 }
 
-function applyFog(fog: unknown, distance: number): void {
+/** Stable seated postcard haze — Kaaba and near arcade stay clear; hills soften. */
+const SEATED_FOG_NEAR = 10;
+const SEATED_FOG_FAR = 38;
+
+function applyFog(fog: unknown, near = SEATED_FOG_NEAR, far = SEATED_FOG_FAR): void {
   if (!(fog instanceof THREE.Fog)) return;
-  fog.near = Math.max(distance * 3.6, 12);
-  fog.far = Math.max(distance * 9.0, 32);
-  setEnvFog(fog.near, fog.far);
+  fog.near = near;
+  fog.far = far;
+  setEnvFog(near, far);
 }
 
 /** Keep the eye inside the balcony and court, and out of the columns, rail, stand, and Kaaba. */
@@ -97,8 +101,8 @@ function containWalk(pos: THREE.Vector3, prevZ: number): void {
 
   const railHalf = 0.18;
   const inRail =
-    Math.abs(pos.x) < GALLERY.railW / 2 + 0.2 &&
-    pos.y < GALLERY.railH + 0.28 &&
+    Math.abs(pos.x) < GALLERY.railW / 2 + 0.16 &&
+    pos.y < GALLERY.railH + 0.16 &&
     Math.abs(pos.z - GALLERY.railZ) < railHalf;
   if (inRail) pos.z = prevZ >= GALLERY.railZ ? GALLERY.railZ + railHalf : GALLERY.railZ - railHalf;
 
@@ -352,7 +356,7 @@ export function CameraRig() {
       c.uv.set(0, 0, 0);
       c.seeded = true;
 
-      applyFog(fog, f.pos.distanceTo(w.book));
+      applyFog(fog);
       if (anyMoveKey() || looking.current || f.vel.lengthSq() > 0.0004) invalidate();
       return;
     }
@@ -436,7 +440,7 @@ export function CameraRig() {
     camera.lookAt(c.t);
 
     // Soften only the hills; arcade and Kaaba stay readable between the piers.
-    applyFog(fog, c.p.distanceTo(c.t));
+    applyFog(fog);
   });
 
   return null;

@@ -94,8 +94,8 @@ export function Room() {
   return (
     <group>
       {/* Depth stops short of the balcony rail so the rug doesn’t hang over the court. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.05]} material={carpet} receiveShadow>
-        <planeGeometry args={[3.8, 4.6]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.35]} material={carpet} receiveShadow>
+        <planeGeometry args={[3.8, 3.6]} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} material={shadow} scale={[2.2, 1.7, 1]}>
         <planeGeometry args={[1, 1]} />

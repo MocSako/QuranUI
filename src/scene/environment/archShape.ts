@@ -35,7 +35,8 @@ export function bayFacadeShape(width: number, height: number, archW: number, arc
 }
 
 /**
- * Balustrade panel with a geometric mashrabiya-style lattice of square holes.
+ * Balustrade panel with stepped angular fretwork cutouts, modeled after the
+ * low carved stone gallery screen. Reused once across all bays.
  */
 export function balustradeShape(width: number, height: number): THREE.Shape {
   const hx = width / 2;
@@ -46,28 +47,42 @@ export function balustradeShape(width: number, height: number): THREE.Shape {
   shape.lineTo(-hx, height);
   shape.closePath();
 
-  const marginX = width * 0.12;
-  const marginY = height * 0.18;
-  const cols = 5;
-  const rows = 3;
-  const cellW = (width - marginX * 2) / cols;
-  const cellH = (height - marginY * 2) / rows;
-  const hole = Math.min(cellW, cellH) * 0.42;
+  const rectHole = (x0: number, y0: number, x1: number, y1: number) => {
+    const h = new THREE.Path();
+    h.moveTo(x0, y0);
+    h.lineTo(x1, y0);
+    h.lineTo(x1, y1);
+    h.lineTo(x0, y1);
+    h.closePath();
+    shape.holes.push(h);
+  };
 
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      const cx = -hx + marginX + (col + 0.5) * cellW;
-      const cy = marginY + (row + 0.5) * cellH;
-      const h = new THREE.Path();
-      const r = hole / 2;
-      h.moveTo(cx - r, cy - r);
-      h.lineTo(cx + r, cy - r);
-      h.lineTo(cx + r, cy + r);
-      h.lineTo(cx - r, cy + r);
-      h.closePath();
-      shape.holes.push(h);
-    }
+  // Two geometric fretwork cells per bay with stepped L-cutouts around a center opening.
+  const padX = width * 0.08;
+  const padY = height * 0.14;
+  const cells = 2;
+  const gapX = width * 0.06;
+  const cellW = (width - padX * 2 - gapX * (cells - 1)) / cells;
+  const cellH = height - padY * 2;
+  const bar = Math.min(cellW, cellH) * 0.17;
+
+  for (let i = 0; i < cells; i++) {
+    const x0 = -hx + padX + i * (cellW + gapX);
+    const y0 = padY;
+    const x1 = x0 + cellW;
+    const y1 = y0 + cellH;
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2;
+    const innerW = cellW * 0.24;
+    const innerH = cellH * 0.28;
+
+    rectHole(mx - innerW / 2, my - innerH / 2, mx + innerW / 2, my + innerH / 2);
+    rectHole(x0, my + bar * 0.45, mx - bar * 0.45, y1);
+    rectHole(mx + bar * 0.45, my + bar * 0.45, x1, y1);
+    rectHole(x0, y0, mx - bar * 0.45, my - bar * 0.45);
+    rectHole(mx + bar * 0.45, y0, x1, my - bar * 0.45);
   }
+
   return shape;
 }
 

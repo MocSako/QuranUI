@@ -23,7 +23,7 @@ export const BAND = {
   kaaba: { z: -5.2, y: COURT_Y, scale: 1 },
   arcade: { z: -11.2, y: COURT_Y, scale: 0.92 },
   minarets: { z: -12.2, y: COURT_Y, scale: 0.8 },
-  skyline: { z: -16.5, y: COURT_Y - 0.4, scale: 0.46 },
+  skyline: { z: -16.5, y: COURT_Y - 0.4, scale: 0.7 },
 } as const;
 
 export const SUN_DIR = new THREE.Vector3(-0.72, 0.22, -0.66).normalize();
@@ -38,8 +38,11 @@ export const GALLERY = {
   pierH: 4.2,
   pierR: 0.36,
   railZ: -1.5,
-  railW: 3.6,
-  railH: 0.55,
+  railW: 3.8,
+  /** Total height to the top handrail (stone screen + two slender upper rails). */
+  railH: 0.72,
+  /** Height of the carved stone balustrade cap below the upper rails. */
+  screenH: 0.48,
   floorY: 0,
   /** Gallery marble ends at the rail — no beige field spilling into the court. */
   floorDepth: 4.2,

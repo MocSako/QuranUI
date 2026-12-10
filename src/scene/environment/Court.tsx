@@ -3,31 +3,51 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { BAND, COURT } from "./layout";
-import { courtTexture, kiswahTexture } from "./textures";
+import { courtTexture, kaabaDoorTexture, kiswahBumpTexture, kiswahTexture } from "./textures";
 
 /**
  * Sunken mataf below the balcony.
- * Classic upright Kaaba: kiswah walls, black roof, gold hizam + door.
- * fog:false — scene fog was washing the black into haze.
+ * Lit black silk kiswah with subtle drapery relief, one continuous embroidered
+ * band, and a single raised door on the reference-facing side.
+ * fog:false on the Kaaba keeps the black cloth rich without washing into haze.
  */
 export function Court() {
-  const { floor, walls, roof, gold, stone, hijr } = useMemo(() => {
+  const { floor, walls, roof, gold, doorFrame, doorFace, stone, hijr } = useMemo(() => {
     const kiswah = kiswahTexture();
+    const kiswahBump = kiswahBumpTexture();
+    const doorTex = kaabaDoorTexture();
     return {
       floor: new THREE.MeshLambertMaterial({ map: courtTexture() }),
-      walls: new THREE.MeshBasicMaterial({
+      walls: new THREE.MeshStandardMaterial({
         map: kiswah,
-        toneMapped: false,
+        bumpMap: kiswahBump,
+        bumpScale: 0.026,
+        roughness: 0.78,
+        metalness: 0.06,
         fog: false,
       }),
-      roof: new THREE.MeshBasicMaterial({
-        color: "#12100e",
-        toneMapped: false,
+      roof: new THREE.MeshStandardMaterial({
+        color: "#141210",
+        roughness: 0.9,
+        metalness: 0.02,
         fog: false,
       }),
-      gold: new THREE.MeshBasicMaterial({
-        color: "#d4b060",
-        toneMapped: false,
+      gold: new THREE.MeshStandardMaterial({
+        color: "#9a7d42",
+        roughness: 0.44,
+        metalness: 0.55,
+        fog: false,
+      }),
+      doorFrame: new THREE.MeshStandardMaterial({
+        color: "#1e1912",
+        roughness: 0.65,
+        metalness: 0.25,
+        fog: false,
+      }),
+      doorFace: new THREE.MeshStandardMaterial({
+        map: doorTex,
+        roughness: 0.42,
+        metalness: 0.52,
         fog: false,
       }),
       stone: new THREE.MeshLambertMaterial({ color: "#e0d6c6" }),
@@ -54,14 +74,32 @@ export function Court() {
       </mesh>
 
       <group position={[0, band.y, band.z]}>
-        <mesh position={[0, h / 2, 0]} material={kaabaMats}>
+        {/* Marble shadhrawan base plinth grounding the Kaaba on the mataf. */}
+        <mesh position={[0, 0.055, 0]} material={stone} castShadow receiveShadow>
+          <boxGeometry args={[size + 0.1, 0.11, size + 0.1]} />
+        </mesh>
+
+        <mesh position={[0, h / 2, 0]} material={kaabaMats} castShadow receiveShadow>
           <boxGeometry args={[size, h, size]} />
         </mesh>
 
-        {/* Thin embossed hizam — kiswah map already paints the band. */}
-        <mesh position={[0, h * 0.7, 0]} material={gold}>
-          <boxGeometry args={[size * 1.02, h * 0.05, size * 1.02]} />
+        {/* Subtle raised gold trim framing the embroidered hizam band. */}
+        <mesh position={[0, h * 0.748, 0]} material={gold}>
+          <boxGeometry args={[size * 1.008, 0.012, size * 1.008]} />
         </mesh>
+        <mesh position={[0, h * 0.667, 0]} material={gold}>
+          <boxGeometry args={[size * 1.008, 0.012, size * 1.008]} />
+        </mesh>
+
+        {/* Single raised door (Bab al-Kaaba) on the reference-facing (+z) side only. */}
+        <group position={[size * 0.16, h * 0.39, size / 2 + 0.012]}>
+          <mesh material={doorFrame} castShadow>
+            <boxGeometry args={[size * 0.21, h * 0.36, 0.024]} />
+          </mesh>
+          <mesh position={[0, 0, 0.014]} material={doorFace}>
+            <planeGeometry args={[size * 0.185, h * 0.335]} />
+          </mesh>
+        </group>
 
         <group position={[0.4, 0, COURT.maqamOffset]}>
           <mesh position={[0, 0.15, 0]} material={gold}>
