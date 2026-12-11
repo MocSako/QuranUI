@@ -31,6 +31,4 @@ export const tuning = {
   parallaxDeg: 3,
   /** Reduced motion: each half of the crossfade, in ms. */
   crossfadeMs: 140,
-  /** Camera glide from stand view to reading view, as a spring frequency in rad/s. */
-  glideOmega: 3.4,
 } as const;

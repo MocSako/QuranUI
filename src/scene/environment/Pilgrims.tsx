@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BAND, COURT } from "./layout";
 
@@ -59,7 +60,7 @@ function buildPilgrims(): PilgrimSpot[] {
       if (BAND.kaaba.z + z > -1.98) continue;
 
       // Tangential counter-clockwise Tawaf heading with slight natural sway.
-      const tangentYaw = -a + (rnd() - 0.5) * 0.35;
+      const tangentYaw = Math.PI - a + (rnd() - 0.5) * 0.35;
       out.push({
         x,
         z,
@@ -88,6 +89,7 @@ export function Pilgrims() {
   const capsRef = useRef<THREE.InstancedMesh>(null);
   const shadowsRef = useRef<THREE.InstancedMesh>(null);
   const spots = useMemo(() => buildPilgrims(), []);
+  const invalidate = useThree((s) => s.invalidate);
 
   const { robeGeo, drapeGeo, headGeo, capGeo, shadowGeo, clothMat, skinMat, shadowMat } = useMemo(() => {
     const robeGeo = new THREE.LatheGeometry(robeProfile(), 10);
@@ -181,7 +183,8 @@ export function Pilgrims() {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-  }, [spots]);
+    invalidate();
+  }, [spots, invalidate]);
 
   const band = BAND.kaaba;
 

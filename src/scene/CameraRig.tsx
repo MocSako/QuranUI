@@ -33,13 +33,6 @@ function lookFrom(target: THREE.Vector3, elevation: number, azimuth: number, dis
   return { position: target.clone().addScaledVector(dir, distance), target, up: new THREE.Vector3(0, 1, 0) };
 }
 
-/** As if you have just sat down: further back and a little lower. */
-function approachPose(aspect: number): Pose {
-  const seated = seatedPose(aspect);
-  const distance = seated.position.distanceTo(seated.target) * 1.32;
-  return lookFrom(seated.target.clone().add(new THREE.Vector3(0, -0.1, 0.18)), THREE.MathUtils.degToRad(28), THREE.MathUtils.degToRad(14), distance);
-}
-
 /** Sitting on the floor in front of the rehal, stand and book both in view. */
 function seatedPose(aspect: number): Pose {
   const portrait = aspect < 0.9;
@@ -161,7 +154,7 @@ function springVec(current: THREE.Vector3, velocity: THREE.Vector3, target: THRE
   velocity.set(vx, vy, vz);
 }
 
-/** One glide from the approach to the seated view, then springs between seated and a page. */
+/** Rides the cover opening to the seated view, then springs between seated and a page. */
 export function CameraRig() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
@@ -169,12 +162,10 @@ export function CameraRig() {
   const gl = useThree((s) => s.gl);
   const focus = useReader((s) => s.focus);
   const turning = useReader((s) => s.turning);
-  const texturesReady = useReader((s) => s.texturesReady);
   const reducedMotion = useReader((s) => s.reducedMotion);
   const exploring = useReader((s) => s.exploring);
   const coverState = useReader((s) => s.coverState);
 
-  const glide = useRef({ t: 1, v: 0, started: true });
   const cam = useRef({
     p: new THREE.Vector3(),
     t: new THREE.Vector3(),
@@ -205,7 +196,6 @@ export function CameraRig() {
   const aspect = size.width / size.height;
   const poses = useMemo(
     () => ({
-      approach: approachPose(aspect),
       closed: closedPose(aspect),
       seated: seatedPose(aspect),
       left: focusPose(1, aspect),
@@ -282,20 +272,6 @@ export function CameraRig() {
   }, [camera]);
 
   useEffect(() => {
-    if (!texturesReady || glide.current.started) return;
-    if (reducedMotion) {
-      glide.current = { t: 1, v: 0, started: true };
-      invalidate();
-      return;
-    }
-    const id = window.setTimeout(() => {
-      glide.current.started = true;
-      invalidate();
-    }, 400);
-    return () => window.clearTimeout(id);
-  }, [texturesReady, reducedMotion, invalidate]);
-
-  useEffect(() => {
     const fine = window.matchMedia("(pointer: fine)");
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !fine.matches) return;
@@ -321,7 +297,6 @@ export function CameraRig() {
         f.pos.copy(camera.position);
         f.vel.set(0, 0, 0);
         f.live = true;
-        glide.current = { t: 1, v: 0, started: true };
       }
 
       const step = Math.min(dt, 1 / 30);
@@ -376,14 +351,6 @@ export function CameraRig() {
       free.current.vel.set(0, 0, 0);
     }
 
-    const g = glide.current;
-    if (g.started && g.t < 0.9995) {
-      [g.t, g.v] = springStep(g.t, g.v, 1, tuning.glideOmega, Math.min(dt, 1 / 30));
-      invalidate();
-    } else if (g.started) {
-      g.t = 1;
-    }
-
     const seated = poses.seated;
     const liveCover = useReader.getState().coverState;
 
@@ -409,12 +376,9 @@ export function CameraRig() {
     }
 
     const desired = focus === 1 ? poses.left : focus === -1 ? poses.right : seated;
-    const opening = g.t < 1;
-    const from = opening ? poses.approach : desired;
-    const to = opening ? seated : desired;
 
     const par = parallax.current;
-    const allowParallax = !reducedMotion && focus === null && turning === null && !opening;
+    const allowParallax = !reducedMotion && focus === null && turning === null;
     const pxTarget = allowParallax ? par.tx : 0;
     const pyTarget = allowParallax ? par.ty : 0;
     if (reducedMotion) {
@@ -430,30 +394,26 @@ export function CameraRig() {
 
     const yaw = THREE.MathUtils.degToRad(tuning.parallaxDeg) * par.x;
     const pitch = THREE.MathUtils.degToRad(tuning.parallaxDeg * 0.65) * par.y;
-    const offset = new THREE.Vector3().subVectors(to.position, to.target);
+    const offset = new THREE.Vector3().subVectors(desired.position, desired.target);
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-    const right = new THREE.Vector3().crossVectors(offset, to.up).normalize();
+    const right = new THREE.Vector3().crossVectors(offset, desired.up).normalize();
     offset.applyAxisAngle(right, pitch);
     const aimed: Pose = {
-      position: to.target.clone().add(offset),
-      target: to.target,
-      up: to.up,
+      position: desired.target.clone().add(offset),
+      target: desired.target,
+      up: desired.up,
     };
 
     const c = cam.current;
     if (!c.seeded) {
-      c.p.copy(from.position);
-      c.t.copy(from.target);
-      c.u.copy(from.up);
+      c.p.copy(desired.position);
+      c.t.copy(desired.target);
+      c.u.copy(desired.up);
       c.seeded = true;
     }
 
     const step = Math.min(dt, 1 / 30);
-    if (opening) {
-      c.p.lerpVectors(poses.approach.position, aimed.position, g.t);
-      c.t.lerpVectors(poses.approach.target, aimed.target, g.t);
-      c.u.lerpVectors(poses.approach.up, aimed.up, g.t).normalize();
-    } else if (reducedMotion) {
+    if (reducedMotion) {
       c.p.copy(aimed.position);
       c.t.copy(aimed.target);
       c.u.copy(aimed.up);

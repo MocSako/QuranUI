@@ -64,7 +64,6 @@ interface ReaderState {
   /** Free walk through the courtyard. The seated camera is off while this is set. */
   exploring: boolean;
   reducedMotion: boolean;
-  texturesReady: boolean;
   coverState: CoverState;
 
   setTurning: (side: TurnSide | null) => void;
@@ -83,7 +82,6 @@ interface ReaderState {
   setNavLock: (lock: NavLock) => void;
   setExploring: (on: boolean) => void;
   setReducedMotion: (on: boolean) => void;
-  setTexturesReady: () => void;
   openBook: () => void;
   finishOpening: () => void;
   restoreSession: () => void;
@@ -102,7 +100,6 @@ export const useReader = create<ReaderState>((set, get) => ({
   navLock: "auto",
   exploring: false,
   reducedMotion: false,
-  texturesReady: false,
   coverState: "closed",
 
   setTurning: (turning) =>
@@ -190,7 +187,6 @@ export const useReader = create<ReaderState>((set, get) => ({
       pendingFocus: exploring ? null : s.pendingFocus,
     })),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
-  setTexturesReady: () => set({ texturesReady: true }),
   openBook: () => {
     const s = get();
     if (s.coverState !== "closed") return;

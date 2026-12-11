@@ -252,8 +252,7 @@ export function useTurnInput(
       publishMotion(engine.fold.progress, held.side);
       if (last) {
         // Before the threshold a release always returns the leaf, like a cancelled turn.
-        const commit = held.committed ? tuning.commitProgress : 1;
-        engine.release(held.committed && flick, performance.now(), commit);
+        engine.release(flick, performance.now(), held.committed);
         const focus = useReader.getState().focus;
         if (engine.phase === "settling" && focus !== null) {
           useReader.setState({ pendingFocus: focus });

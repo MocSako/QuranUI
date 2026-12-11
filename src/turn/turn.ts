@@ -62,11 +62,12 @@ export class TurnEngine {
   /**
    * `flick` is true when the pointer left fast enough toward the spine. Touch
    * ends carry no velocity, so the page's own recent speed counts as a flick too.
+   * An uncommitted release always returns the leaf.
    */
-  release(flick: boolean, now: number, commitProgress: number = tuning.commitProgress): void {
+  release(flick: boolean, now: number, committed: boolean = true): void {
     if (this.phase !== "dragging") return;
     const moving = now - this.lastDragAt < 100 && -this.v.d > tuning.flickPageSpeed * this.pageWidth;
-    const complete = flick || moving || this.fold.progress > commitProgress;
+    const complete = committed && (flick || moving || this.fold.progress > tuning.commitProgress);
     this.phase = complete ? "settling" : "returning";
     this.target = complete ? { d: -this.g.d, y: this.g.y } : { ...this.g };
   }
