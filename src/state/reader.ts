@@ -61,8 +61,6 @@ interface ReaderState {
   barVisible: boolean;
   /** Whether the top bar follows the idle fade or stays put. */
   navLock: NavLock;
-  /** Free walk through the courtyard. The seated camera is off while this is set. */
-  exploring: boolean;
   reducedMotion: boolean;
   coverState: CoverState;
 
@@ -80,7 +78,6 @@ interface ReaderState {
   showBar: () => void;
   hideBar: () => void;
   setNavLock: (lock: NavLock) => void;
-  setExploring: (on: boolean) => void;
   setReducedMotion: (on: boolean) => void;
   openBook: () => void;
   finishOpening: () => void;
@@ -98,7 +95,6 @@ export const useReader = create<ReaderState>((set, get) => ({
   pendingFocus: null,
   barVisible: true,
   navLock: "auto",
-  exploring: false,
   reducedMotion: false,
   coverState: "closed",
 
@@ -180,12 +176,6 @@ export const useReader = create<ReaderState>((set, get) => ({
     set({ barVisible: false });
   },
   setNavLock: (navLock) => set({ navLock, barVisible: navLock !== "hidden" }),
-  setExploring: (exploring) =>
-    set((s) => ({
-      exploring,
-      focus: exploring ? null : s.focus,
-      pendingFocus: exploring ? null : s.pendingFocus,
-    })),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
   openBook: () => {
     const s = get();

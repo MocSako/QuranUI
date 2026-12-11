@@ -212,11 +212,6 @@ export function Reader() {
   }, [coverState]);
 
   useEffect(() => {
-    // No walk control is shown, so the camera stays seated.
-    if (useReader.getState().exploring) useReader.getState().setExploring(false);
-  }, []);
-
-  useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const apply = () => useReader.getState().setReducedMotion(query.matches);
     apply();
@@ -230,7 +225,6 @@ export function Reader() {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (e.key === "Escape") {
         if (indexOpen) setIndexOpen(false);
-        else if (useReader.getState().exploring) useReader.getState().setExploring(false);
         else useReader.getState().clearFocus();
         e.preventDefault();
         return;
@@ -241,10 +235,6 @@ export function Reader() {
         return;
       }
       if (indexOpen || typing) return;
-      if (useReader.getState().exploring) {
-        if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
-        return;
-      }
       // A right-bound book: the next page lies to the left.
       if (e.key === "ArrowLeft" || e.key === "PageDown") requestTurn(1);
       else if (e.key === "ArrowRight" || e.key === "PageUp") requestTurn(-1);

@@ -167,7 +167,7 @@ export function useTurnInput(
   useDrag(
     ({ first, last, tap, xy, initial, velocity: [vx], direction: [dx], event }) => {
       const s = useReader.getState();
-      if (s.exploring || s.coverState !== "open") return;
+      if (s.coverState !== "open") return;
       event?.preventDefault?.();
 
       if (tap) {
