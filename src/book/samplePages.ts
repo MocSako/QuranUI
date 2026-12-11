@@ -59,11 +59,8 @@ export const SURAHS: readonly SurahMeta[] = meta.surahs;
 export const JUZ: readonly JuzMeta[] = meta.juz;
 
 export const BASMALA: string = ayahData.basmala;
-export const TANZIL_NOTICE: string = ayahData.notice;
 export const BASMALA_LATIN: string = latinData.basmala;
 export const BASMALA_ENGLISH: string = englishData.basmala;
-export const TRANSLITERATION_NOTICE: string = latinData.notice;
-export const ENGLISH_NOTICE: string = englishData.notice;
 
 /** A short key to AllahsWord's marks, printed at the foot of each transliteration page. */
 export const TRANSLITERATION_KEY = "‘ ‘ayn   ' hamza   q̇ qaf   ḍ dad   ẓ dhal   ġ ghayn   k͜h s͜h t͜h one sound";

@@ -25,15 +25,15 @@ export const FLAT_FOLD: Fold = { p0x: 0, p0y: 0, nx: 1, ny: 0, r: 0, progress: 0
 /**
  * Places the cylinder so the grabbed point `g` follows the pointer `q`. Points
  * past the fold wrap around a cylinder of radius r and then lie flat, mirrored,
- * so the grabbed point lands on the pointer; r shrinks to zero as the page lands
- * so the final state is an exact mirror about the spine.
+ * so the grabbed point lands on the pointer. Radius is a hump: flat at rest and
+ * on landing, fullest mid-turn, so the leaf never pops into a curl on frame one.
  */
 export function computeFold(g: LeafPoint, q: LeafPoint, pageWidth: number, pageHeight: number): Fold {
   const vx = g.d - q.d;
   const vy = g.y - q.y;
   const len = Math.hypot(vx, vy);
   const progress = Math.min(1, Math.max(0, len / (2 * Math.max(g.d, 1e-4))));
-  const r = tuning.curlRadius * pageWidth * (1 - progress);
+  const r = tuning.curlRadius * pageWidth * Math.sin(Math.PI * progress);
 
   let angle = len < 1e-6 ? 0 : Math.atan2(vy, Math.max(vx, 1e-6));
   angle = Math.max(-tuning.maxFoldAngle, Math.min(tuning.maxFoldAngle, angle));

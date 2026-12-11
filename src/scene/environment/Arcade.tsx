@@ -2,22 +2,37 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
+import { bayFacadeShape, domeProfile } from "./archShape";
 import { ARCADE, BAND } from "./layout";
+import { girihStoneTexture } from "./textures";
 
-/**
- * Two-tier riwaq as simple boxes — light geometry, clear Z separation so
- * openings never fight the back wall when the canvas invalidates.
- */
+/** Two-tier riwaq with pointed arch bays facing the balcony. */
 export function Arcade() {
-  const { stone, shade, lintel, dome } = useMemo(
-    () => ({
-      stone: new THREE.MeshLambertMaterial({ color: "#e8dfd0" }),
-      shade: new THREE.MeshLambertMaterial({ color: "#2a241c" }),
-      lintel: new THREE.MeshLambertMaterial({ color: "#d4caba" }),
-      dome: new THREE.MeshLambertMaterial({ color: "#ddd2c0" }),
-    }),
-    [],
-  );
+  const { stone, lintel, recess, dome, lantern, bayGeo, domeGeo } = useMemo(() => {
+    const girih = girihStoneTexture();
+    const stone = new THREE.MeshStandardMaterial({ map: girih, color: "#f2ebe0", roughness: 0.85, metalness: 0.02 });
+    const lintel = new THREE.MeshStandardMaterial({ color: "#ddd2c0", roughness: 0.82, metalness: 0.02 });
+    const recess = new THREE.MeshStandardMaterial({ color: "#3d342b", roughness: 0.95, metalness: 0 });
+    const dome = new THREE.MeshStandardMaterial({ color: "#e6ddce", roughness: 0.78, metalness: 0.02 });
+    const lantern = new THREE.MeshStandardMaterial({
+      color: "#fff4d6",
+      emissive: "#ffcf78",
+      emissiveIntensity: 0.9,
+      roughness: 0.3,
+    });
+
+    const shape = bayFacadeShape(ARCADE.bay - 0.08, ARCADE.storeyH * 0.92, ARCADE.archW, ARCADE.archH);
+    const bayGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.34,
+      bevelEnabled: false,
+      curveSegments: 8,
+    });
+    bayGeo.translate(0, 0, -0.17);
+    bayGeo.computeVertexNormals();
+
+    const domeGeo = new THREE.LatheGeometry(domeProfile(ARCADE.domeR * 0.85, ARCADE.domeR * 0.7), 16);
+    return { stone, lintel, recess, dome, lantern, bayGeo, domeGeo };
+  }, []);
 
   const band = BAND.arcade;
   const count = ARCADE.bays;
@@ -30,36 +45,43 @@ export function Arcade() {
 
   return (
     <group position={[0, band.y, band.z]} scale={[band.scale, band.scale, band.scale]}>
-      {/* Back wall pushed clearly behind pillars. */}
-      <mesh position={[0, storeyH, -0.55]} material={lintel}>
+      {/* Deep shaded corridor back wall behind the pointed arches. */}
+      <mesh position={[0, storeyH, -0.95]} material={recess} receiveShadow>
         <boxGeometry args={[width + 1, storeyH * 2 + 0.5, 0.2]} />
       </mesh>
 
       {[0, 1].map((storey) => (
         <group key={storey} position={[0, storey * storeyH, 0]}>
           {pillars.map((x) => (
-            <mesh key={`p-${x}`} position={[x, storeyH / 2, 0]} material={stone}>
-              <boxGeometry args={[0.32, storeyH, 0.4]} />
+            <mesh key={`p-${x}`} position={[x, storeyH / 2, 0]} material={stone} castShadow receiveShadow>
+              <boxGeometry args={[0.32, storeyH, 0.44]} />
             </mesh>
           ))}
           {openings.map((x) => (
-            <mesh key={`o-${x}`} position={[x + bayW / 2, storeyH * 0.42, -0.18]} material={shade}>
-              <boxGeometry args={[bayW - 0.42, storeyH * 0.78, 0.12]} />
-            </mesh>
+            <group key={`o-${x}`}>
+              <mesh
+                geometry={bayGeo}
+                material={stone}
+                position={[x + bayW / 2, 0.04, -0.08]}
+                castShadow
+                receiveShadow
+              />
+              <mesh position={[x + bayW / 2, ARCADE.archH * 0.76, -0.32]} material={lantern}>
+                <sphereGeometry args={[0.065, 8, 8]} />
+              </mesh>
+            </group>
           ))}
         </group>
       ))}
 
       {[storeyH, storeyH * 2].map((y) => (
-        <mesh key={y} position={[0, y, 0.02]} material={lintel}>
+        <mesh key={y} position={[0, y, 0.02]} material={lintel} castShadow receiveShadow>
           <boxGeometry args={[width, 0.28, 0.48]} />
         </mesh>
       ))}
 
       {pillars.map((x) => (
-        <mesh key={`d-${x}`} position={[x, storeyH * 2 + 0.18, -0.05]} material={dome}>
-          <sphereGeometry args={[ARCADE.domeR * 0.8, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        </mesh>
+        <mesh key={`d-${x}`} geometry={domeGeo} material={dome} position={[x, storeyH * 2 + 0.14, -0.05]} castShadow />
       ))}
     </group>
   );

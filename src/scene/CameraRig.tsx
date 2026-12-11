@@ -7,7 +7,7 @@ import { useReader } from "@/state/reader";
 import { springStep } from "@/turn/spring";
 import { tuning } from "@/turn/tuning";
 import { BAND, COURT, COURT_Y, GALLERY } from "./environment/layout";
-import { setEnvFog } from "./environment/material";
+import { coverMotion } from "./coverMotion";
 import { bookToWorld, halfToBook, PAGE_H, PAGE_W } from "./geometry";
 import { anyMoveKey, bindMoveKeys, clearMoveInput, moveDown, subscribeMove } from "./moveInput";
 
@@ -49,6 +49,15 @@ function seatedPose(aspect: number): Pose {
   return lookFrom(target, THREE.MathUtils.degToRad(24), THREE.MathUtils.degToRad(10), fitDistance(width, height, aspect));
 }
 
+/** Framed on the closed front cover so the title reads clearly on phones and desktops. */
+function closedPose(aspect: number): Pose {
+  const portrait = aspect < 0.9;
+  const target = new THREE.Vector3(-0.32, portrait ? 0.86 : 0.78, 0.04);
+  const width = portrait ? 1.55 : 1.95;
+  const height = portrait ? 1.85 : 1.72;
+  return lookFrom(target, THREE.MathUtils.degToRad(40), THREE.MathUtils.degToRad(-6), fitDistance(width, height, aspect));
+}
+
 /** Face-on to one open page. */
 function focusPose(half: 1 | -1, aspect: number): Pose {
   const local = new THREE.Vector3(half === 1 ? -PAGE_W / 2 : PAGE_W / 2, 0, 0.03);
@@ -86,11 +95,10 @@ interface WalkScratch {
 const SEATED_FOG_NEAR = 10;
 const SEATED_FOG_FAR = 38;
 
-function applyFog(fog: unknown, near = SEATED_FOG_NEAR, far = SEATED_FOG_FAR): void {
+function applyFog(fog: THREE.Fog | THREE.FogExp2 | null, near = SEATED_FOG_NEAR, far = SEATED_FOG_FAR): void {
   if (!(fog instanceof THREE.Fog)) return;
   fog.near = near;
   fog.far = far;
-  setEnvFog(near, far);
 }
 
 /** Keep the eye inside the balcony and court, and out of the columns, rail, stand, and Kaaba. */
@@ -164,8 +172,9 @@ export function CameraRig() {
   const texturesReady = useReader((s) => s.texturesReady);
   const reducedMotion = useReader((s) => s.reducedMotion);
   const exploring = useReader((s) => s.exploring);
+  const coverState = useReader((s) => s.coverState);
 
-  const glide = useRef({ t: 0, v: 0, started: false });
+  const glide = useRef({ t: 1, v: 0, started: true });
   const cam = useRef({
     p: new THREE.Vector3(),
     t: new THREE.Vector3(),
@@ -197,6 +206,7 @@ export function CameraRig() {
   const poses = useMemo(
     () => ({
       approach: approachPose(aspect),
+      closed: closedPose(aspect),
       seated: seatedPose(aspect),
       left: focusPose(1, aspect),
       right: focusPose(-1, aspect),
@@ -206,7 +216,7 @@ export function CameraRig() {
 
   useEffect(() => {
     invalidate();
-  }, [focus, turning, exploring, invalidate]);
+  }, [focus, turning, exploring, coverState, invalidate]);
 
   useEffect(() => {
     const el = gl.domElement;
@@ -375,6 +385,29 @@ export function CameraRig() {
     }
 
     const seated = poses.seated;
+    const liveCover = useReader.getState().coverState;
+
+    // Before the cover is open, the camera rides the same eased progress as the cover,
+    // so the swing and the move to the seated view are one motion rather than two springs.
+    if (liveCover === "closed" || liveCover === "opening") {
+      const a = liveCover === "opening" ? coverMotion.t : 0;
+      const par = parallax.current;
+      par.x = par.y = par.vx = par.vy = 0;
+      const c = cam.current;
+      c.p.lerpVectors(poses.closed.position, seated.position, a);
+      c.t.lerpVectors(poses.closed.target, seated.target, a);
+      c.u.lerpVectors(poses.closed.up, seated.up, a).normalize();
+      c.pv.set(0, 0, 0);
+      c.tv.set(0, 0, 0);
+      c.uv.set(0, 0, 0);
+      c.seeded = true;
+      camera.position.copy(c.p);
+      camera.up.copy(c.u);
+      camera.lookAt(c.t);
+      applyFog(fog);
+      return;
+    }
+
     const desired = focus === 1 ? poses.left : focus === -1 ? poses.right : seated;
     const opening = g.t < 1;
     const from = opening ? poses.approach : desired;

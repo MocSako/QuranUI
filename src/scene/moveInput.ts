@@ -1,9 +1,7 @@
 /**
- * Walk keys, shared by the keyboard listener and the on-screen pad.
- * The camera reads this every frame; it is not React state.
+ * Walk keys. The camera reads this every frame; it is not React state.
  */
 const keyboard = new Set<string>();
-const pad = new Set<string>();
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -11,22 +9,15 @@ function emit(): void {
 }
 
 export function moveDown(code: string): boolean {
-  return keyboard.has(code) || pad.has(code);
+  return keyboard.has(code);
 }
 
 export function anyMoveKey(): boolean {
-  return keyboard.size > 0 || pad.size > 0;
-}
-
-export function setPadKey(code: string, down: boolean): void {
-  if (down) pad.add(code);
-  else pad.delete(code);
-  emit();
+  return keyboard.size > 0;
 }
 
 export function clearMoveInput(): void {
   keyboard.clear();
-  pad.clear();
   emit();
 }
 

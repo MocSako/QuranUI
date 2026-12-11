@@ -3,7 +3,7 @@
  * page width unless noted, so the feel survives a change of book size.
  */
 export const tuning = {
-  /** Curl radius at the start of a turn; it shrinks to zero as the page lands. */
+  /** Peak curl radius mid-turn (as a fraction of page width); zero at rest and on landing. */
   curlRadius: 0.1,
   /** Largest fold angle away from vertical, in radians. A higher grab gives a steeper fold. */
   maxFoldAngle: 0.55,
@@ -29,8 +29,6 @@ export const tuning = {
   viewOmega: 6.2,
   /** Largest mouse-parallax yaw, in degrees, around the seated view. */
   parallaxDeg: 3,
-  /** Horizontal swipe, in CSS pixels, that steps a page while zoomed in. */
-  focusSwipe: 56,
   /** Reduced motion: each half of the crossfade, in ms. */
   crossfadeMs: 140,
   /** Camera glide from stand view to reading view, as a spring frequency in rad/s. */

@@ -27,9 +27,6 @@ export const BAND = {
 } as const;
 
 export const SUN_DIR = new THREE.Vector3(-0.72, 0.22, -0.66).normalize();
-export const SUN_COLOR = new THREE.Color("#ffd4a0");
-export const SKY_AMBIENT = new THREE.Color("#ffe2b8");
-export const GROUND_AMBIENT = new THREE.Color("#c49a6c");
 
 /** Gallery framing — cropped like the photo’s columns. */
 export const GALLERY = {
@@ -75,9 +72,3 @@ export const MINARETS = [
   { x: -7.8, z: 1.5, h: 8.4 },
   { x: 8.0, z: 1.3, h: 8.0 },
 ] as const;
-
-/**
- * Tawaf rings — kept tight around the Kaaba so dots never reach the rug.
- * Rug far edge ≈ z −3; Kaaba at z −6.6 ⇒ max radius ≈ 2.6 keeps clearance.
- */
-export const TAWAF_RADIUS = 1.95;

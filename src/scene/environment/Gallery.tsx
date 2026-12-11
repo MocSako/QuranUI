@@ -111,7 +111,7 @@ export function Gallery() {
   const screenCapH = 0.055;
   const midRailY = GALLERY.screenH + (GALLERY.railH - GALLERY.screenH) * 0.48;
   const topRailY = GALLERY.railH - 0.013;
-  const drop = -COURT_Y; // how far down the cliff goes
+  const drop = -COURT_Y;
   // Floor centered so its far edge lands at the rail.
   const floorZ = GALLERY.railZ + GALLERY.floorDepth / 2 - 0.08;
 
@@ -155,16 +155,39 @@ export function Gallery() {
         <boxGeometry args={[GALLERY.pierX * 2 - 0.45, 0.16, 0.4]} />
       </mesh>
 
-      <group position={[0, GALLERY.pierH - 0.9, GALLERY.pierZ + 0.1]}>
-        <mesh material={shadeMat} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.012, 0.012, 1.2, 6]} />
+      <group position={[0, GALLERY.pierH - 0.85, GALLERY.pierZ + 0.05]}>
+        {/* Brass suspension rod and canopy */}
+        <mesh position={[0, 0.42, 0]} material={shadeMat}>
+          <cylinderGeometry args={[0.018, 0.018, 0.85, 8]} />
         </mesh>
-        {[-0.45, -0.15, 0.15, 0.45].map((x) => (
-          <mesh key={x} position={[x, -0.25, 0]}>
-            <sphereGeometry args={[0.055, 10, 10]} />
-            <meshLambertMaterial color="#f5ecd8" emissive="#f0d8a0" emissiveIntensity={0.35} />
-          </mesh>
-        ))}
+        <mesh position={[0, 0.02, 0]}>
+          <cylinderGeometry args={[0.38, 0.42, 0.06, 16]} />
+          <meshStandardMaterial color="#4a3824" roughness={0.45} metalness={0.35} />
+        </mesh>
+        <mesh position={[0, -0.14, 0]}>
+          <cylinderGeometry args={[0.22, 0.28, 0.18, 12]} />
+          <meshStandardMaterial color="#5c452a" roughness={0.42} metalness={0.38} />
+        </mesh>
+        <mesh position={[0, -0.32, 0]}>
+          <sphereGeometry args={[0.15, 14, 12]} />
+          <meshStandardMaterial color="#fff4dc" emissive="#ffd996" emissiveIntensity={0.65} roughness={0.35} />
+        </mesh>
+        {Array.from({ length: 6 }, (_, i) => {
+          const a = (i / 6) * Math.PI * 2;
+          const r = 0.36;
+          return (
+            <group key={i} position={[Math.cos(a) * r, -0.18, Math.sin(a) * r]}>
+              <mesh position={[0, 0.1, 0]}>
+                <cylinderGeometry args={[0.008, 0.008, 0.18, 6]} />
+                <meshStandardMaterial color="#6e5332" roughness={0.4} metalness={0.4} />
+              </mesh>
+              <mesh>
+                <sphereGeometry args={[0.068, 12, 10]} />
+                <meshStandardMaterial color="#fff6e0" emissive="#ffd892" emissiveIntensity={0.7} roughness={0.3} />
+              </mesh>
+            </group>
+          );
+        })}
       </group>
 
       <group position={[0, 0, GALLERY.railZ]}>

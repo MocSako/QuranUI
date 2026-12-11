@@ -371,3 +371,80 @@ export function contactShadowTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, 256, 256);
   return texture(c);
 }
+
+/** Dark brown leather front cover with a fine gold border and centered title. */
+export function frontCoverTexture(): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 1440;
+  const [c, ctx] = canvas(W, H);
+  const rnd = random(5501);
+
+  // Rich dark brown leather base with subtle vignette.
+  ctx.fillStyle = "#2a1511";
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.48, H * 0.62);
+  glow.addColorStop(0, "rgba(86, 46, 32, 0.28)");
+  glow.addColorStop(1, "rgba(14, 6, 4, 0.35)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle leather grain.
+  for (let i = 0; i < 2400; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    ctx.fillStyle = rnd() > 0.5 ? "#3c1f18" : "#180b08";
+    ctx.globalAlpha = 0.06 + rnd() * 0.08;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+
+  // Fine gold double border.
+  const gold = "#d6b05c";
+  const goldSoft = "rgba(214, 176, 92, 0.55)";
+  const pad = 74;
+  const inner = pad + 18;
+
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+
+  ctx.strokeStyle = goldSoft;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(inner, inner, W - inner * 2, H - inner * 2);
+
+  // Small gold corner diamonds inside the outer border.
+  const corners: Array<[number, number]> = [
+    [inner + 14, inner + 14],
+    [W - inner - 14, inner + 14],
+    [inner + 14, H - inner - 14],
+    [W - inner - 14, H - inner - 14],
+  ];
+  for (const [cx, cy] of corners) {
+    diamond(ctx, cx, cy, 7, gold);
+  }
+
+  // Fine decorative rules above and below the title.
+  const midX = W / 2;
+  const titleY = H * 0.46;
+  ctx.strokeStyle = goldSoft;
+  ctx.lineWidth = 2;
+  for (const dy of [-115, 135]) {
+    ctx.beginPath();
+    ctx.moveTo(midX - 180, titleY + dy);
+    ctx.lineTo(midX + 180, titleY + dy);
+    ctx.stroke();
+    diamond(ctx, midX, titleY + dy, 6, gold);
+  }
+
+  // Centered gold title.
+  ctx.fillStyle = "#e6c77a";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = '500 54px Georgia, "Times New Roman", serif';
+  ctx.fillText("THE HOLY", midX, titleY - 34);
+  ctx.font = '600 108px Georgia, "Times New Roman", serif';
+  ctx.fillText("QURAN", midX, titleY + 50);
+
+  return texture(c);
+}

@@ -176,7 +176,7 @@ export function kiswahTexture(): THREE.CanvasTexture {
     }
   }
 
-  // Fine woven silk grain visible up close in Walk mode.
+  // Fine woven silk grain.
   for (let x = 0; x < W; x += 2) {
     ctx.fillStyle = `rgba(38,34,30,${0.05 + rnd() * 0.08})`;
     ctx.fillRect(x, 0, 1, H);
@@ -193,17 +193,17 @@ export function kiswahTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, bandY, W, bandH);
 
   // Double gold framing lines above and below the band.
-  ctx.fillStyle = "#9c8044";
-  ctx.fillRect(0, bandY, W, 3);
-  ctx.fillRect(0, bandY + 6, W, 1.5);
-  ctx.fillRect(0, bandY + bandH - 7.5, W, 1.5);
-  ctx.fillRect(0, bandY + bandH - 3, W, 3);
+  ctx.fillStyle = "#d8b45c";
+  ctx.fillRect(0, bandY, W, 3.5);
+  ctx.fillRect(0, bandY + 6.5, W, 2);
+  ctx.fillRect(0, bandY + bandH - 8.5, W, 2);
+  ctx.fillRect(0, bandY + bandH - 3.5, W, 3.5);
 
   // Restrained geometric cartouches inside the hizam (no imitation script).
   const cartouches = 6;
   const cellW = W / cartouches;
-  ctx.strokeStyle = "rgba(182,150,82,0.72)";
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "rgba(232,196,108,0.92)";
+  ctx.lineWidth = 2;
   for (let i = 0; i < cartouches; i++) {
     const x0 = i * cellW + 8;
     const y0 = bandY + 12;
@@ -211,8 +211,7 @@ export function kiswahTexture(): THREE.CanvasTexture {
     const ch = bandH - 24;
     ctx.strokeRect(x0, y0, cw, ch);
 
-    // Subtle embroidered filigree lines inside each cartouche.
-    ctx.fillStyle = "rgba(176,144,78,0.22)";
+    ctx.fillStyle = "rgba(214,176,88,0.42)";
     ctx.fillRect(x0 + 4, y0 + 4, cw - 8, ch - 8);
     const cy = y0 + ch / 2;
     ctx.beginPath();
@@ -221,19 +220,19 @@ export function kiswahTexture(): THREE.CanvasTexture {
     ctx.stroke();
     for (let dx = 18; dx < cw - 14; dx += 20) {
       ctx.beginPath();
-      ctx.moveTo(x0 + dx, cy - 8);
-      ctx.lineTo(x0 + dx + 6, cy);
-      ctx.lineTo(x0 + dx, cy + 8);
-      ctx.lineTo(x0 + dx - 6, cy);
+      ctx.moveTo(x0 + dx, cy - 9);
+      ctx.lineTo(x0 + dx + 7, cy);
+      ctx.lineTo(x0 + dx, cy + 9);
+      ctx.lineTo(x0 + dx - 7, cy);
       ctx.closePath();
       ctx.stroke();
     }
   }
 
   // Subtle embroidered medallions (qandil) spaced below the hizam.
-  ctx.strokeStyle = "rgba(164,134,72,0.48)";
-  ctx.fillStyle = "rgba(154,124,66,0.16)";
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "rgba(218,180,92,0.78)";
+  ctx.fillStyle = "rgba(204,166,78,0.36)";
+  ctx.lineWidth = 1.8;
   for (let i = 0; i < 4; i++) {
     const cx = (i + 0.5) * (W / 4);
     const cy = bandY + bandH + 46;
@@ -292,11 +291,11 @@ export function kaabaDoorTexture(): THREE.CanvasTexture {
   const [c, ctx] = canvas(W, H);
 
   const bg = ctx.createLinearGradient(0, 0, W, 0);
-  bg.addColorStop(0, "#4e3c1b");
-  bg.addColorStop(0.25, "#94783c");
-  bg.addColorStop(0.5, "#b59650");
-  bg.addColorStop(0.75, "#94783c");
-  bg.addColorStop(1, "#4e3c1b");
+  bg.addColorStop(0, "#7c5f28");
+  bg.addColorStop(0.25, "#c8a34c");
+  bg.addColorStop(0.5, "#e6c674");
+  bg.addColorStop(0.75, "#c8a34c");
+  bg.addColorStop(1, "#7c5f28");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 

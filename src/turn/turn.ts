@@ -89,8 +89,13 @@ export class TurnEngine {
     [this.q.y, this.v.y] = springStep(this.q.y, this.v.y, this.target.y, omega, dt);
     this.updateFold();
 
-    const rest = 0.0008 * this.pageWidth;
-    const still = Math.abs(this.q.d - this.target.d) < rest && Math.abs(this.v.d) < rest * 10;
+    const rest = 0.002 * this.pageWidth;
+    const near =
+      Math.abs(this.q.d - this.target.d) < rest && Math.abs(this.v.d) < rest * 10;
+    const still =
+      near ||
+      (this.phase === "settling" && this.fold.progress > 0.997) ||
+      (this.phase === "returning" && this.fold.progress < 0.003);
     if (!still) return null;
 
     if (this.phase === "settling") {
