@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { canStep, visiblePages, type Leaf } from "@/book/leaves";
 import {
   BASMALA,
@@ -163,6 +163,77 @@ function EnglishPanel() {
   );
 }
 
+function Attribution() {
+  return (
+    <>
+      <p className={styles.hint}>
+        Tap a page to read it. While it is open, drag it from the outer edge in toward the spine to turn it.
+      </p>
+      <p className={styles.credit}>
+        Arabic text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Transliteration:{" "}
+        <a href="https://www.allahsword.com">AllahsWord.com</a>, with permission. English: M. A. S. Abdel Haleem,
+        The Qur’an (Oxford University Press), with permission.
+      </p>
+    </>
+  );
+}
+
+function SourcesSheet({
+  onClose,
+  closeRef,
+}: {
+  onClose: () => void;
+  closeRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = [...sheet.querySelectorAll<HTMLElement>("button, a[href]")].filter(
+        (el) => !el.hasAttribute("disabled"),
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeRef]);
+
+  return (
+    <>
+      <div className={styles.sourcesBackdrop} onClick={onClose} />
+      <div
+        ref={sheetRef}
+        id="reader-sources"
+        className={styles.sources}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sources-title"
+      >
+        <div className={styles.sourcesHead}>
+          <h2 id="sources-title">Sources</h2>
+          <button ref={closeRef} type="button" className={styles.secondary} onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <Attribution />
+      </div>
+    </>
+  );
+}
+
 function Mark() {
   return (
     <svg className={styles.mark} viewBox="0 0 24 24" aria-hidden="true">
@@ -189,10 +260,15 @@ export function Reader() {
   const requestTurn = useReader((s) => s.requestTurn);
   const mainRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLElement>(null);
+  const sourcesButtonRef = useRef<HTMLButtonElement>(null);
+  const sourcesCloseRef = useRef<HTMLButtonElement>(null);
+  const returnSourcesFocus = useRef(false);
   const prevCoverRef = useRef(coverState);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [showEnglish, setShowEnglish] = useState(true);
   const [indexOpen, setIndexOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [phone, setPhone] = useState(false);
 
   const isOpen = coverState === "open";
   const { title, segments } = spreadCopy(leaves, position);
@@ -203,6 +279,30 @@ export function Reader() {
     useReader.getState().restoreSession();
     setSessionChecked(true);
   }, []);
+
+  useLayoutEffect(() => {
+    const query = window.matchMedia("(max-width: 699px)");
+    const apply = () => setPhone(query.matches);
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
+  }, []);
+
+  useEffect(() => {
+    if (!phone) setSourcesOpen(false);
+  }, [phone]);
+
+  useEffect(() => {
+    if (sourcesOpen) return;
+    if (!returnSourcesFocus.current) return;
+    returnSourcesFocus.current = false;
+    sourcesButtonRef.current?.focus();
+  }, [sourcesOpen]);
+
+  function closeSources(restoreFocus: boolean) {
+    returnSourcesFocus.current = restoreFocus;
+    setSourcesOpen(false);
+  }
 
   useEffect(() => {
     if (prevCoverRef.current !== "open" && coverState === "open") {
@@ -224,17 +324,21 @@ export function Reader() {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (e.key === "Escape") {
-        if (indexOpen) setIndexOpen(false);
+        if (sourcesOpen) {
+          returnSourcesFocus.current = true;
+          setSourcesOpen(false);
+        } else if (indexOpen) setIndexOpen(false);
         else useReader.getState().clearFocus();
         e.preventDefault();
         return;
       }
       if (!typing && (e.key === "/" || e.key === "g" || e.key === "G")) {
+        setSourcesOpen(false);
         setIndexOpen(true);
         e.preventDefault();
         return;
       }
-      if (indexOpen || typing) return;
+      if (indexOpen || sourcesOpen || typing) return;
       // A right-bound book: the next page lies to the left.
       if (e.key === "ArrowLeft" || e.key === "PageDown") requestTurn(1);
       else if (e.key === "ArrowRight" || e.key === "PageUp") requestTurn(-1);
@@ -243,7 +347,7 @@ export function Reader() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, requestTurn, indexOpen]);
+  }, [isOpen, requestTurn, indexOpen, sourcesOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -256,16 +360,23 @@ export function Reader() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || navLock !== "auto" || !barVisible || indexOpen) return;
+    if (!isOpen || navLock !== "auto" || !barVisible || indexOpen || sourcesOpen) return;
     const id = window.setTimeout(() => {
       if (barRef.current?.matches(":hover, :focus-within")) return;
       useReader.getState().hideBar();
     }, BAR_IDLE_MS);
     return () => window.clearTimeout(id);
-  }, [isOpen, navLock, barVisible, position, focus, indexOpen]);
+  }, [isOpen, navLock, barVisible, position, focus, indexOpen, sourcesOpen]);
 
   return (
-    <main ref={mainRef} tabIndex={-1} className={styles.reader} data-english={(isOpen && showEnglish) || undefined}>
+    <main
+      ref={mainRef}
+      tabIndex={-1}
+      className={styles.reader}
+      data-english={(isOpen && showEnglish) || undefined}
+      data-open={isOpen || undefined}
+      data-index={indexOpen || undefined}
+    >
       <div className={styles.stage}>
         {sessionChecked && (
           <BookScene
@@ -285,7 +396,7 @@ export function Reader() {
         )}
       </div>
 
-      {isOpen && !(barVisible || indexOpen) && (
+      {isOpen && !(barVisible || indexOpen || sourcesOpen) && (
         <button
           type="button"
           className={styles.reveal}
@@ -311,7 +422,7 @@ export function Reader() {
           ref={barRef}
           id="reader-bar"
           className={styles.bar}
-          data-visible={barVisible || indexOpen}
+          data-visible={barVisible || indexOpen || sourcesOpen}
           data-locked={navLock === "hidden" && !indexOpen ? true : undefined}
           onFocus={() => useReader.getState().showBar()}
         >
@@ -326,7 +437,10 @@ export function Reader() {
                 type="button"
                 className={styles.secondary}
                 aria-pressed={indexOpen}
-                onClick={() => setIndexOpen((on) => !on)}
+                onClick={() => {
+                  setSourcesOpen(false);
+                  setIndexOpen((on) => !on);
+                }}
               >
                 Index
               </button>
@@ -334,28 +448,72 @@ export function Reader() {
                 type="button"
                 className={styles.secondary}
                 aria-pressed={showEnglish}
-                onClick={() => setShowEnglish((on) => !on)}
+                onClick={() => {
+                  setSourcesOpen(false);
+                  setShowEnglish((on) => !on);
+                }}
               >
                 English
               </button>
               <button
                 type="button"
-                className={styles.secondary}
+                className={`${styles.secondary} ${styles.hideControl}`}
+                aria-label="Hide"
                 aria-controls="reader-bar"
                 aria-expanded
                 onClick={(e) => {
                   e.currentTarget.blur();
+                  setSourcesOpen(false);
                   useReader.getState().setNavLock("hidden");
                 }}
               >
-                Hide
+                <span className={styles.controlWide} aria-hidden="true">Hide</span>
+                <span className={styles.controlPhone} aria-hidden="true">
+                  ×
+                </span>
               </button>
-              <button type="button" className={styles.secondary} onClick={() => requestTurn(-1)} disabled={!canPrev}>
-                Previous page
+              <button
+                type="button"
+                className={`${styles.secondary} ${styles.prevControl}`}
+                aria-label="Previous page"
+                onClick={() => {
+                  setSourcesOpen(false);
+                  requestTurn(-1);
+                }}
+                disabled={!canPrev}
+              >
+                <span className={styles.controlWide} aria-hidden="true">Previous page</span>
+                <span className={styles.controlPhone} aria-hidden="true">Prev</span>
               </button>
-              <button type="button" className={styles.primary} onClick={() => requestTurn(1)} disabled={!canNext}>
-                Next page
+              <button
+                type="button"
+                className={`${styles.primary} ${styles.nextControl}`}
+                aria-label="Next page"
+                onClick={() => {
+                  setSourcesOpen(false);
+                  requestTurn(1);
+                }}
+                disabled={!canNext}
+              >
+                <span className={styles.controlWide} aria-hidden="true">Next page</span>
+                <span className={styles.controlPhone} aria-hidden="true">Next</span>
               </button>
+              {phone && (
+                <button
+                  ref={sourcesButtonRef}
+                  type="button"
+                  className={`${styles.secondary} ${styles.sourcesControl}`}
+                  aria-label="Sources"
+                  aria-expanded={sourcesOpen}
+                  aria-controls="reader-sources"
+                  onClick={() => {
+                    if (sourcesOpen) closeSources(true);
+                    else setSourcesOpen(true);
+                  }}
+                >
+                  i
+                </button>
+              )}
             </nav>
           </div>
         </header>
@@ -363,19 +521,16 @@ export function Reader() {
 
       {isOpen && showEnglish && <EnglishPanel />}
 
-      {isOpen && (
+      {isOpen && !phone && (
         <footer className={styles.foot} data-visible={barVisible}>
           <div className={styles.inner}>
-            <p className={styles.hint}>
-              Tap a page to read it. While it is open, drag it from the outer edge in toward the spine to turn it.
-            </p>
-            <p className={styles.credit}>
-              Arabic text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Transliteration:{" "}
-              <a href="https://www.allahsword.com">AllahsWord.com</a>, with permission. English: M. A. S. Abdel Haleem,
-              The Qur’an (Oxford University Press), with permission.
-            </p>
+            <Attribution />
           </div>
         </footer>
+      )}
+
+      {isOpen && phone && sourcesOpen && (
+        <SourcesSheet onClose={() => closeSources(true)} closeRef={sourcesCloseRef} />
       )}
 
       {isOpen && segments.length > 0 && (
