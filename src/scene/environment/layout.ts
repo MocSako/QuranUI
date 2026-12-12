@@ -23,13 +23,10 @@ export const BAND = {
   kaaba: { z: -5.2, y: COURT_Y, scale: 1 },
   arcade: { z: -11.2, y: COURT_Y, scale: 0.92 },
   minarets: { z: -12.2, y: COURT_Y, scale: 0.8 },
-  skyline: { z: -16.5, y: COURT_Y - 0.4, scale: 0.46 },
+  skyline: { z: -16.5, y: COURT_Y - 0.4, scale: 0.7 },
 } as const;
 
 export const SUN_DIR = new THREE.Vector3(-0.72, 0.22, -0.66).normalize();
-export const SUN_COLOR = new THREE.Color("#ffd4a0");
-export const SKY_AMBIENT = new THREE.Color("#ffe2b8");
-export const GROUND_AMBIENT = new THREE.Color("#c49a6c");
 
 /** Gallery framing — cropped like the photo’s columns. */
 export const GALLERY = {
@@ -38,8 +35,11 @@ export const GALLERY = {
   pierH: 4.2,
   pierR: 0.36,
   railZ: -1.5,
-  railW: 3.6,
-  railH: 0.55,
+  railW: 3.8,
+  /** Total height to the top handrail (stone screen + two slender upper rails). */
+  railH: 0.72,
+  /** Height of the carved stone balustrade cap below the upper rails. */
+  screenH: 0.48,
   floorY: 0,
   /** Gallery marble ends at the rail — no beige field spilling into the court. */
   floorDepth: 4.2,
@@ -72,9 +72,3 @@ export const MINARETS = [
   { x: -7.8, z: 1.5, h: 8.4 },
   { x: 8.0, z: 1.3, h: 8.0 },
 ] as const;
-
-/**
- * Tawaf rings — kept tight around the Kaaba so dots never reach the rug.
- * Rug far edge ≈ z −3; Kaaba at z −6.6 ⇒ max radius ≈ 2.6 keeps clearance.
- */
-export const TAWAF_RADIUS = 1.95;

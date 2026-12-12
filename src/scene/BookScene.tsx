@@ -25,22 +25,23 @@ function Scene() {
   return (
     <>
       <color attach="background" args={[HAZE]} />
-      <fog attach="fog" args={[HAZE, 12, 34]} />
-      <ambientLight color="#b5a790" intensity={0.85} />
-      {/* Daylight from the open court, in front and above the book. */}
+      <fog attach="fog" args={[HAZE, 10, 38]} />
+      <ambientLight color="#b5a790" intensity={0.55} />
+      <hemisphereLight args={["#fff5e4", "#9e8564", 0.48]} />
+      {/* Daylight from the open court; angled so the stone screen casts patterned shadows on the rug and separates Kaaba faces. */}
       <directionalLight
         color="#fff6e8"
-        intensity={1.55}
-        position={[0.4, 5.2, -4.2]}
+        intensity={1.75}
+        position={[-2.6, 5.4, -5.2]}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-near={1}
-        shadow-camera-far={22}
-        shadow-camera-left={-4}
-        shadow-camera-right={4}
-        shadow-camera-top={4}
-        shadow-camera-bottom={-4}
-        shadow-bias={-0.0004}
+        shadow-camera-far={28}
+        shadow-camera-left={-10}
+        shadow-camera-right={10}
+        shadow-camera-top={10}
+        shadow-camera-bottom={-10}
+        shadow-bias={-0.0003}
       />
       {/* Weaker lamp so the pages keep a warm pool without fighting the court. */}
       <spotLight

@@ -52,7 +52,6 @@ export function usePageTextures(): PageTextures {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
   const position = useReader((s) => s.position);
-  const setTexturesReady = useReader((s) => s.setTexturesReady);
   const anisotropy = gl.capabilities.getMaxAnisotropy();
   const size = useMemo(textureSize, []);
   const cache = useRef(new Map<number, THREE.Texture>());
@@ -110,9 +109,6 @@ export function usePageTextures(): PageTextures {
           }
         }
         if (cancelled) return;
-        const openRight = 2 * position - 1;
-        const openLeft = 2 * position;
-        if (cache.current.has(openRight) && cache.current.has(openLeft)) setTexturesReady();
         const keep = new Set(want);
         for (const [n, tex] of cache.current) {
           if (keep.has(n)) continue;
@@ -127,7 +123,7 @@ export function usePageTextures(): PageTextures {
       cancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [position, size, anisotropy, invalidate, setTexturesReady]);
+  }, [position, size, anisotropy, invalidate]);
 
   useEffect(
     () => () => {

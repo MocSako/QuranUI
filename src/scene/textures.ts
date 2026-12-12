@@ -84,9 +84,7 @@ const KILIM = {
   indigo: "#1c3a4c",
   saffron: "#c4a15a",
   ink: "#2a1a14",
-  orange: "#c45c28",
   cream: "#f3e6c8",
-  outline: "#4a2c1a",
 } as const;
 
 function softMap(c: HTMLCanvasElement): THREE.CanvasTexture {
@@ -211,155 +209,6 @@ export function floorKilimTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** Orange diamond lattice for the left panel of the textile wrap. */
-export function diamondKilimTexture(): THREE.CanvasTexture {
-  const W = 768;
-  const H = 1024;
-  const [c, ctx] = canvas(W, H);
-  const rnd = random(4401);
-  const border = 36;
-
-  ctx.fillStyle = KILIM.outline;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = KILIM.orange;
-  ctx.fillRect(border, border, W - border * 2, H - border * 2);
-
-  ctx.strokeStyle = KILIM.cream;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(border + 8, border + 8, W - (border + 8) * 2, H - (border + 8) * 2);
-  ctx.strokeStyle = KILIM.outline;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(border + 16, border + 16, W - (border + 16) * 2, H - (border + 16) * 2);
-
-  const left = border + 28;
-  const right = W - border - 28;
-  const top = border + 28;
-  const bot = H - border - 28;
-  const cell = 52;
-  for (let y = top + cell / 2; y < bot; y += cell) {
-    for (let x = left + cell / 2; x < right; x += cell) {
-      const r = 18 + (rnd() - 0.5) * 2;
-      diamond(ctx, x, y, r, KILIM.cream, KILIM.outline, 2);
-      diamond(ctx, x, y, r * 0.45, KILIM.orange, KILIM.outline, 1.2);
-    }
-  }
-
-  for (let i = 0; i < 500; i++) {
-    ctx.fillStyle = KILIM.outline;
-    ctx.globalAlpha = 0.05 + rnd() * 0.07;
-    ctx.fillRect(left + rnd() * (right - left), top + rnd() * (bot - top), 1 + rnd() * 2, 1);
-  }
-  ctx.globalAlpha = 1;
-
-  const t = softMap(c);
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  return t;
-}
-
-/**
- * Quieter madder / indigo field for the back of the textile wrap — present,
- * but softer than the flanking diamond and stripe panels.
- */
-export function backKilimTexture(): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 1024;
-  const [c, ctx] = canvas(W, H);
-  const rnd = random(6103);
-  const border = 40;
-
-  ctx.fillStyle = KILIM.ink;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = KILIM.field;
-  ctx.fillRect(border, border, W - border * 2, H - border * 2);
-
-  ctx.strokeStyle = KILIM.indigo;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(border + 10, border + 10, W - (border + 10) * 2, H - (border + 10) * 2);
-  ctx.strokeStyle = KILIM.saffron;
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(border + 22, border + 22, W - (border + 22) * 2, H - (border + 22) * 2);
-  ctx.globalAlpha = 1;
-
-  const left = border + 36;
-  const right = W - border - 36;
-  const top = border + 36;
-  const bot = H - border - 36;
-  const step = 72;
-  for (let y = top + step / 2; y < bot; y += step) {
-    for (let x = left + step / 2; x < right; x += step) {
-      diamond(ctx, x, y, 11, KILIM.indigo, KILIM.ink, 1.2);
-      diamond(ctx, x, y, 4.5, KILIM.field, KILIM.saffron, 1);
-    }
-  }
-
-  for (let i = 0; i < 700; i++) {
-    ctx.fillStyle = rnd() > 0.5 ? KILIM.ink : KILIM.indigo;
-    ctx.globalAlpha = 0.04 + rnd() * 0.06;
-    ctx.fillRect(left + rnd() * (right - left), top + rnd() * (bot - top), 1 + rnd() * 2, 1);
-  }
-  ctx.globalAlpha = 1;
-
-  const t = softMap(c);
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  return t;
-}
-
-/**
- * Narrow indigo / cream / saffron striped kilim for the right wrap panel.
- * Stripe widths are uneven, like a hand-woven banded kilim.
- */
-export function stripedKilimTexture(): THREE.CanvasTexture {
-  const W = 640;
-  const H = 1024;
-  const [c, ctx] = canvas(W, H);
-  const rnd = random(7729);
-  const border = 28;
-  const stripes = [KILIM.indigo, KILIM.cream, KILIM.saffron, KILIM.field, KILIM.indigo, KILIM.cream];
-
-  ctx.fillStyle = KILIM.ink;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = KILIM.border;
-  ctx.fillRect(border * 0.45, border * 0.45, W - border * 0.9, H - border * 0.9);
-
-  let y = border;
-  const bot = H - border;
-  let i = 0;
-  while (y < bot) {
-    const band = 18 + Math.floor(rnd() * 48) + (i % 5 === 0 ? 22 : 0);
-    const h = Math.min(band, bot - y);
-    ctx.fillStyle = stripes[i % stripes.length];
-    ctx.fillRect(border, y, W - border * 2, h);
-    // Thin counter-stripe inside wide bands.
-    if (h > 36 && rnd() > 0.4) {
-      ctx.fillStyle = KILIM.ink;
-      ctx.globalAlpha = 0.35;
-      ctx.fillRect(border, y + h * 0.45, W - border * 2, 2);
-      ctx.globalAlpha = 1;
-    }
-    y += h;
-    i += 1;
-  }
-
-  ctx.strokeStyle = KILIM.indigo;
-  ctx.lineWidth = 5;
-  ctx.strokeRect(border, border, W - border * 2, H - border * 2);
-  ctx.strokeStyle = KILIM.saffron;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(border + 8, border + 8, W - (border + 8) * 2, H - (border + 8) * 2);
-
-  for (let n = 0; n < 400; n++) {
-    ctx.fillStyle = KILIM.ink;
-    ctx.globalAlpha = 0.04 + rnd() * 0.06;
-    ctx.fillRect(border + rnd() * (W - border * 2), border + rnd() * (H - border * 2), 1 + rnd() * 2, 1);
-  }
-  ctx.globalAlpha = 1;
-
-  const t = softMap(c);
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  return t;
-}
-
 /** A soft contact shadow under an object resting on another. */
 export function contactShadowTexture(): THREE.CanvasTexture {
   const [c, ctx] = canvas(256, 256);
@@ -369,5 +218,82 @@ export function contactShadowTexture(): THREE.CanvasTexture {
   g.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
+  return texture(c);
+}
+
+/** Dark brown leather front cover with a fine gold border and centered title. */
+export function frontCoverTexture(): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 1440;
+  const [c, ctx] = canvas(W, H);
+  const rnd = random(5501);
+
+  // Rich dark brown leather base with subtle vignette.
+  ctx.fillStyle = "#2a1511";
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.48, H * 0.62);
+  glow.addColorStop(0, "rgba(86, 46, 32, 0.28)");
+  glow.addColorStop(1, "rgba(14, 6, 4, 0.35)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle leather grain.
+  for (let i = 0; i < 2400; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    ctx.fillStyle = rnd() > 0.5 ? "#3c1f18" : "#180b08";
+    ctx.globalAlpha = 0.06 + rnd() * 0.08;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+
+  // Fine gold double border.
+  const gold = "#d6b05c";
+  const goldSoft = "rgba(214, 176, 92, 0.55)";
+  const pad = 74;
+  const inner = pad + 18;
+
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+
+  ctx.strokeStyle = goldSoft;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(inner, inner, W - inner * 2, H - inner * 2);
+
+  // Small gold corner diamonds inside the outer border.
+  const corners: Array<[number, number]> = [
+    [inner + 14, inner + 14],
+    [W - inner - 14, inner + 14],
+    [inner + 14, H - inner - 14],
+    [W - inner - 14, H - inner - 14],
+  ];
+  for (const [cx, cy] of corners) {
+    diamond(ctx, cx, cy, 7, gold);
+  }
+
+  // Fine decorative rules above and below the title.
+  const midX = W / 2;
+  const titleY = H * 0.46;
+  ctx.strokeStyle = goldSoft;
+  ctx.lineWidth = 2;
+  for (const dy of [-115, 135]) {
+    ctx.beginPath();
+    ctx.moveTo(midX - 180, titleY + dy);
+    ctx.lineTo(midX + 180, titleY + dy);
+    ctx.stroke();
+    diamond(ctx, midX, titleY + dy, 6, gold);
+  }
+
+  // Centered gold title.
+  ctx.fillStyle = "#e6c77a";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = '500 54px Georgia, "Times New Roman", serif';
+  ctx.fillText("THE HOLY", midX, titleY - 34);
+  ctx.font = '600 108px Georgia, "Times New Roman", serif';
+  ctx.fillText("QURAN", midX, titleY + 50);
+
   return texture(c);
 }

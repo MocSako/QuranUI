@@ -149,79 +149,175 @@ export function courtTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** Black kiswah with a gold hizam arabesque band (no imitation script). */
+/**
+ * Black silk kiswah with subtle vertical drapery folds and a quiet antique-gold
+ * hizam band (no door — the single door is mounted separately; no imitation script).
+ */
 export function kiswahTexture(): THREE.CanvasTexture {
-  const W = 512;
-  const H = 768;
+  const W = 768;
+  const H = 1024;
   const [c, ctx] = canvas(W, H);
   const rnd = random(8811);
 
-  ctx.fillStyle = "#12100e";
+  ctx.fillStyle = "#11100e";
   ctx.fillRect(0, 0, W, H);
 
-  // Soft vertical weave.
-  for (let x = 0; x < W; x += 3) {
-    ctx.fillStyle = `rgba(40,36,32,${0.08 + rnd() * 0.12})`;
+  // Broad vertical cloth folds that register from the balcony.
+  for (let x = 0; x < W; x++) {
+    const wave =
+      Math.sin((x / W) * Math.PI * 12) * 0.5 +
+      Math.sin((x / W) * Math.PI * 28 + 1.1) * 0.25;
+    if (wave > 0) {
+      ctx.fillStyle = `rgba(52,48,44,${wave * 0.16})`;
+      ctx.fillRect(x, 0, 1, H);
+    } else {
+      ctx.fillStyle = `rgba(0,0,0,${-wave * 0.28})`;
+      ctx.fillRect(x, 0, 1, H);
+    }
+  }
+
+  // Fine woven silk grain.
+  for (let x = 0; x < W; x += 2) {
+    ctx.fillStyle = `rgba(38,34,30,${0.05 + rnd() * 0.08})`;
+    ctx.fillRect(x, 0, 1, H);
+  }
+  for (let y = 0; y < H; y += 4) {
+    ctx.fillStyle = `rgba(28,25,22,${0.03 + rnd() * 0.04})`;
+    ctx.fillRect(0, y, W, 1);
+  }
+
+  // Quiet antique-gold hizam band around the upper third.
+  const bandY = H * 0.25;
+  const bandH = H * 0.085;
+  ctx.fillStyle = "#171410";
+  ctx.fillRect(0, bandY, W, bandH);
+
+  // Double gold framing lines above and below the band.
+  ctx.fillStyle = "#d8b45c";
+  ctx.fillRect(0, bandY, W, 3.5);
+  ctx.fillRect(0, bandY + 6.5, W, 2);
+  ctx.fillRect(0, bandY + bandH - 8.5, W, 2);
+  ctx.fillRect(0, bandY + bandH - 3.5, W, 3.5);
+
+  // Restrained geometric cartouches inside the hizam (no imitation script).
+  const cartouches = 6;
+  const cellW = W / cartouches;
+  ctx.strokeStyle = "rgba(232,196,108,0.92)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < cartouches; i++) {
+    const x0 = i * cellW + 8;
+    const y0 = bandY + 12;
+    const cw = cellW - 16;
+    const ch = bandH - 24;
+    ctx.strokeRect(x0, y0, cw, ch);
+
+    ctx.fillStyle = "rgba(214,176,88,0.42)";
+    ctx.fillRect(x0 + 4, y0 + 4, cw - 8, ch - 8);
+    const cy = y0 + ch / 2;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 10, cy);
+    ctx.lineTo(x0 + cw - 10, cy);
+    ctx.stroke();
+    for (let dx = 18; dx < cw - 14; dx += 20) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + dx, cy - 9);
+      ctx.lineTo(x0 + dx + 7, cy);
+      ctx.lineTo(x0 + dx, cy + 9);
+      ctx.lineTo(x0 + dx - 7, cy);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // Subtle embroidered medallions (qandil) spaced below the hizam.
+  ctx.strokeStyle = "rgba(218,180,92,0.78)";
+  ctx.fillStyle = "rgba(204,166,78,0.36)";
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 4; i++) {
+    const cx = (i + 0.5) * (W / 4);
+    const cy = bandY + bandH + 46;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 18, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  const t = texture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** Matching bump map for kiswah drapery folds, silk weave, and hizam embroidery relief. */
+export function kiswahBumpTexture(): THREE.CanvasTexture {
+  const W = 512;
+  const H = 512;
+  const [c, ctx] = canvas(W, H);
+  const rnd = random(8812);
+
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, W, H);
+
+  for (let x = 0; x < W; x++) {
+    const wave =
+      Math.sin((x / W) * Math.PI * 12) * 0.6 +
+      Math.sin((x / W) * Math.PI * 28 + 1.1) * 0.25;
+    const v = Math.round(128 + wave * 42);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
     ctx.fillRect(x, 0, 1, H);
   }
 
-  // Gold hizam band around mid-upper third.
-  const bandY = H * 0.32;
-  const bandH = H * 0.11;
-  const gold = ctx.createLinearGradient(0, bandY, 0, bandY + bandH);
-  gold.addColorStop(0, "#8a6a30");
-  gold.addColorStop(0.2, "#d4b060");
-  gold.addColorStop(0.5, "#f0d888");
-  gold.addColorStop(0.8, "#d4b060");
-  gold.addColorStop(1, "#8a6a30");
-  ctx.fillStyle = gold;
-  ctx.fillRect(0, bandY, W, bandH);
-
-  // Abstract arabesque diamonds inside the band.
-  ctx.strokeStyle = "rgba(60,40,10,0.45)";
-  ctx.lineWidth = 1.4;
-  const step = 36;
-  for (let x = 18; x < W; x += step) {
-    const cy = bandY + bandH / 2;
-    ctx.beginPath();
-    ctx.moveTo(x, cy - 14);
-    ctx.lineTo(x + 12, cy);
-    ctx.lineTo(x, cy + 14);
-    ctx.lineTo(x - 12, cy);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, cy, 4, 0, Math.PI * 2);
-    ctx.stroke();
+  for (let y = 0; y < H; y += 2) {
+    const v = Math.round(120 + rnd() * 16);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.fillRect(0, y, W, 1);
   }
 
-  // Thin gold border lines.
-  ctx.strokeStyle = "#c4a35a";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(6, 6, W - 12, H - 12);
+  const bandY = H * 0.25;
+  const bandH = H * 0.085;
+  ctx.fillStyle = "rgba(210,210,210,0.45)";
+  ctx.fillRect(0, bandY, W, bandH);
 
-  // Door panel on the right third (front face UV).
-  const doorX = W * 0.38;
-  const doorY = H * 0.48;
-  const doorW = W * 0.24;
-  const doorH = H * 0.42;
-  const doorGold = ctx.createLinearGradient(doorX, doorY, doorX + doorW, doorY);
-  doorGold.addColorStop(0, "#6a5020");
-  doorGold.addColorStop(0.5, "#c9a84e");
-  doorGold.addColorStop(1, "#6a5020");
-  ctx.fillStyle = doorGold;
-  ctx.fillRect(doorX, doorY, doorW, doorH);
-  ctx.strokeStyle = "#3a2a10";
+  const t = texture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** Dedicated antique-gold relief texture for the single raised Kaaba door (no imitation script). */
+export function kaabaDoorTexture(): THREE.CanvasTexture {
+  const W = 256;
+  const H = 512;
+  const [c, ctx] = canvas(W, H);
+
+  const bg = ctx.createLinearGradient(0, 0, W, 0);
+  bg.addColorStop(0, "#7c5f28");
+  bg.addColorStop(0.25, "#c8a34c");
+  bg.addColorStop(0.5, "#e6c674");
+  bg.addColorStop(0.75, "#c8a34c");
+  bg.addColorStop(1, "#7c5f28");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Recessed outer border and center seam between the two door leaves.
+  ctx.strokeStyle = "#2b200c";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+  ctx.beginPath();
+  ctx.moveTo(W / 2, 12);
+  ctx.lineTo(W / 2, H - 12);
+  ctx.stroke();
+
+  // Stacked geometric relief panels on each leaf.
+  ctx.strokeStyle = "rgba(42,30,10,0.65)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(doorX + 4, doorY + 4, doorW - 8, doorH - 8);
-  // Door arabesque grid.
-  ctx.strokeStyle = "rgba(40,28,8,0.35)";
-  ctx.lineWidth = 1;
-  for (let y = doorY + 16; y < doorY + doorH - 8; y += 22) {
-    ctx.beginPath();
-    ctx.moveTo(doorX + 10, y);
-    ctx.lineTo(doorX + doorW - 10, y);
-    ctx.stroke();
+  const rows = [0.06, 0.24, 0.44, 0.66, 0.82];
+  const heights = [0.14, 0.16, 0.18, 0.12, 0.11];
+  for (let r = 0; r < rows.length; r++) {
+    const y = H * rows[r];
+    const h = H * heights[r];
+    ctx.strokeRect(20, y, W / 2 - 28, h);
+    ctx.strokeRect(W / 2 + 8, y, W / 2 - 28, h);
   }
 
   return texture(c);

@@ -1,8 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import type { Leaf } from "@/book/leaves";
 import { BOOK_PAGES, MUSHAF_PAGES } from "@/book/samplePages";
 import { useReader } from "@/state/reader";
 import type { TurnEngine } from "@/turn/turn";
@@ -14,6 +15,7 @@ import {
   shadowVertexShader,
 } from "./curl";
 import {
+  BLOCK_DEPTH,
   blockThickness,
   COVER_PAD,
   COVER_THICKNESS,
@@ -22,12 +24,18 @@ import {
   PAGE_W,
   SPINE_Y,
 } from "./geometry";
-import { pageEdgeTexture } from "./textures";
+import { COVER_OPEN_SECONDS, coverMotion, easeInOutCubic } from "./coverMotion";
+import { frontCoverTexture, pageEdgeTexture } from "./textures";
 import { usePageTextures } from "./usePageTextures";
 
 export const LIGHT_DIR = new THREE.Vector3(-1.6, 4.2, 2.2).normalize();
 
 const LEAF_SEGMENTS: [number, number] = [40, 60];
+
+function mushafAt(leaves: Leaf[], position: number): number {
+  const anchor = leaves[position - 1]?.b;
+  return anchor != null ? BOOK_PAGES[anchor - 1].mushafPage : position;
+}
 
 function leafGeometry(): THREE.PlaneGeometry {
   const g = new THREE.PlaneGeometry(PAGE_W, PAGE_H, ...LEAF_SEGMENTS);
@@ -100,6 +108,19 @@ export function Book({ engine, ink, left, right }: BookProps) {
   const { paper, pages } = usePageTextures();
   const leaves = useReader((s) => s.leaves);
   const position = useReader((s) => s.position);
+  const coverState = useReader((s) => s.coverState);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+
+  const rightLift = useRef<THREE.Group>(null);
+
+  useEffect(() => {
+    if (coverState !== "closed") document.body.style.cursor = "";
+    invalidate();
+    return () => {
+      document.body.style.cursor = "";
+    };
+  }, [coverState, invalidate]);
 
   const geometry = useMemo(leafGeometry, []);
   const shadowGeometries = useMemo(() => {
@@ -139,16 +160,15 @@ export function Book({ engine, ink, left, right }: BookProps) {
   }
 
   // The page block shows where this page sits in the 604-page mushaf.
-  const anchorPage = slots.R0?.b;
-  const mushafPage = anchorPage ? BOOK_PAGES[anchorPage - 1].mushafPage : 1;
-  const target = blockThickness(mushafPage, MUSHAF_PAGES);
-  const blocks = useRef({ ...target });
+  const mushafPage = mushafAt(leaves, position);
+  const restTarget = blockThickness(mushafPage, MUSHAF_PAGES);
+  const blocks = useRef({ ...restTarget });
   const blockL = useRef<THREE.Mesh>(null);
   const blockR = useRef<THREE.Mesh>(null);
   const shadowL = useRef<THREE.Mesh>(null);
   const shadowR = useRef<THREE.Mesh>(null);
 
-  // The leaf that landed now lies on its new side; hand it over in the same frame.
+  // Safety for jumps that never enter the landed phase (index, reduced-motion land).
   useLayoutEffect(() => {
     engine.acknowledge();
     invalidate();
@@ -160,10 +180,78 @@ export function Book({ engine, ink, left, right }: BookProps) {
 
   useFrame((_, dt) => {
     const b = blocks.current;
-    const k = Math.min(1, dt * 10);
-    b.left += (target.left - b.left) * k;
-    b.right += (target.right - b.right) * k;
-    if (Math.abs(target.left - b.left) + Math.abs(target.right - b.right) > 1e-5) invalidate();
+    const leafKeys = ["L0", "L1", "R0", "R1"] as const;
+    // Read live store values so a land in this frame does not ease the block backward.
+    const state = useReader.getState();
+    const liveLeaves = state.leaves;
+    let livePosition = state.position;
+
+    // Front cover: a fixed-duration eased swing about the spine, shared with the camera.
+    if (state.coverState === "open") {
+      coverMotion.p = 1;
+    } else if (state.coverState === "closed") {
+      coverMotion.p = 0;
+    } else {
+      coverMotion.p = Math.min(1, coverMotion.p + Math.min(dt, 1 / 30) / COVER_OPEN_SECONDS);
+      if (coverMotion.p >= 1) state.finishOpening();
+      else invalidate();
+    }
+    coverMotion.t = easeInOutCubic(coverMotion.p);
+    const ct = coverMotion.t;
+    const closedAngle = OPEN_ANGLE - Math.PI;
+    const openAngle = -OPEN_ANGLE;
+    if (right.current) {
+      right.current.rotation.y = closedAngle + (openAngle - closedAngle) * ct;
+    }
+    if (rightLift.current) {
+      // Resting on top of the left stack when closed; settles flush at the spine when open.
+      rightLift.current.position.z = -(1 - ct) * (BLOCK_DEPTH + 0.012);
+    }
+
+    // Hand the leaf over in this frame: flatten, swap textures, then advance position.
+    if (engine.phase === "landed") {
+      const side = engine.side;
+      const nextPos = livePosition + side;
+      const nextSlots = {
+        L0: liveLeaves[nextPos],
+        L1: liveLeaves[nextPos + 1],
+        R0: liveLeaves[nextPos - 1],
+        R1: liveLeaves[nextPos - 2],
+      };
+      const pageTex = (page: number | null | undefined) =>
+        page != null ? (pagesRef.current.get(page) ?? paper) : paper;
+      for (const key of leafKeys) {
+        mats[key].uniforms.uA.value = pageTex(nextSlots[key]?.a);
+        mats[key].uniforms.uB.value = pageTex(nextSlots[key]?.b);
+      }
+      const nextThick = blockThickness(mushafAt(liveLeaves, nextPos), MUSHAF_PAGES);
+      b.left = nextThick.left;
+      b.right = nextThick.right;
+      engine.acknowledge();
+      state.land(side);
+      livePosition = nextPos;
+    }
+
+    const turning = engine.active;
+    const progress = turning ? engine.fold.progress : 0;
+    const fromThick = blockThickness(mushafAt(liveLeaves, livePosition), MUSHAF_PAGES);
+    const toThick = turning
+      ? blockThickness(mushafAt(liveLeaves, livePosition + engine.side), MUSHAF_PAGES)
+      : fromThick;
+    const desired = {
+      left: fromThick.left + (toThick.left - fromThick.left) * progress,
+      right: fromThick.right + (toThick.right - fromThick.right) * progress,
+    };
+
+    if (turning) {
+      b.left = desired.left;
+      b.right = desired.right;
+    } else {
+      const k = Math.min(1, dt * 10);
+      b.left += (desired.left - b.left) * k;
+      b.right += (desired.right - b.right) * k;
+      if (Math.abs(desired.left - b.left) + Math.abs(desired.right - b.right) > 1e-5) invalidate();
+    }
 
     blockL.current?.scale.set(PAGE_W, PAGE_H, b.left);
     blockL.current?.position.set(-PAGE_W / 2, 0, b.left / 2);
@@ -191,7 +279,6 @@ export function Book({ engine, ink, left, right }: BookProps) {
       m.uniforms.uLight.value.copy(light);
     }
 
-    const turning = engine.active;
     for (const m of [mats.shadowL, mats.shadowR]) m.uniforms.uActive.value = turning ? 1 : 0;
     if (!turning) return;
 
@@ -226,6 +313,10 @@ export function Book({ engine, ink, left, right }: BookProps) {
   });
 
   const coverMaterial = useMemo(() => new THREE.MeshLambertMaterial({ color: "#2a1511" }), []);
+  const frontCoverMaterials = useMemo(() => {
+    const face = new THREE.MeshLambertMaterial({ map: frontCoverTexture() });
+    return [coverMaterial, coverMaterial, coverMaterial, coverMaterial, coverMaterial, face];
+  }, [coverMaterial]);
   const blockMaterials = useMemo(() => {
     const top = new THREE.MeshLambertMaterial({ color: "#efe3c6" });
     const across = new THREE.MeshLambertMaterial({ map: edges.across });
@@ -233,19 +324,18 @@ export function Book({ engine, ink, left, right }: BookProps) {
     return [across, across, along, along, top, top];
   }, [edges]);
 
-  const cover = (side: 1 | -1) => (
-    <mesh
-      material={coverMaterial}
-      position={[(-side * (PAGE_W + COVER_PAD)) / 2, 0, -COVER_THICKNESS / 2]}
-    >
-      <boxGeometry args={[PAGE_W + COVER_PAD, PAGE_H + 2 * COVER_PAD, COVER_THICKNESS]} />
-    </mesh>
-  );
+  const initialFrontAngle = coverState === "open" ? -OPEN_ANGLE : OPEN_ANGLE - Math.PI;
+  const initialLift = coverState === "open" ? 0 : -(BLOCK_DEPTH + 0.012);
 
   return (
     <group position={[0, SPINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <group ref={left} rotation={[0, OPEN_ANGLE, 0]}>
-        {cover(1)}
+        <mesh
+          material={coverMaterial}
+          position={[-(PAGE_W + COVER_PAD) / 2, 0, -COVER_THICKNESS / 2]}
+        >
+          <boxGeometry args={[PAGE_W + COVER_PAD, PAGE_H + 2 * COVER_PAD, COVER_THICKNESS]} />
+        </mesh>
         <mesh ref={blockL} material={blockMaterials}>
           <boxGeometry args={[1, 1, 1]} />
         </mesh>
@@ -253,14 +343,32 @@ export function Book({ engine, ink, left, right }: BookProps) {
         <mesh geometry={geometry} material={mats.L0} visible={!!slots.L0} />
         <mesh ref={shadowL} geometry={shadowGeometries.l} material={mats.shadowL} renderOrder={2} />
       </group>
-      <group ref={right} rotation={[0, -OPEN_ANGLE, 0]}>
-        {cover(-1)}
-        <mesh ref={blockR} material={blockMaterials}>
-          <boxGeometry args={[1, 1, 1]} />
-        </mesh>
-        <mesh geometry={geometry} material={mats.R1} visible={!!slots.R1} />
-        <mesh geometry={geometry} material={mats.R0} visible={!!slots.R0} />
-        <mesh ref={shadowR} geometry={shadowGeometries.r} material={mats.shadowR} renderOrder={2} />
+      <group ref={right} rotation={[0, initialFrontAngle, 0]}>
+        <group ref={rightLift} position={[0, 0, initialLift]}>
+          <mesh
+            material={frontCoverMaterials}
+            position={[(PAGE_W + COVER_PAD) / 2, 0, -COVER_THICKNESS / 2]}
+            onClick={(e) => {
+              if (useReader.getState().coverState !== "closed") return;
+              e.stopPropagation();
+              useReader.getState().openBook();
+            }}
+            onPointerOver={() => {
+              if (useReader.getState().coverState === "closed") document.body.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              document.body.style.cursor = "";
+            }}
+          >
+            <boxGeometry args={[PAGE_W + COVER_PAD, PAGE_H + 2 * COVER_PAD, COVER_THICKNESS]} />
+          </mesh>
+          <mesh ref={blockR} material={blockMaterials}>
+            <boxGeometry args={[1, 1, 1]} />
+          </mesh>
+          <mesh geometry={geometry} material={mats.R1} visible={!!slots.R1} />
+          <mesh geometry={geometry} material={mats.R0} visible={!!slots.R0} />
+          <mesh ref={shadowR} geometry={shadowGeometries.r} material={mats.shadowR} renderOrder={2} />
+        </group>
       </group>
       <mesh position={[0, 0, -COVER_THICKNESS * 1.1]} material={coverMaterial}>
         <cylinderGeometry args={[COVER_THICKNESS * 0.8, COVER_THICKNESS * 0.8, PAGE_H + 2 * COVER_PAD, 16]} />

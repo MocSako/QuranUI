@@ -24,6 +24,8 @@ interface Grab {
   g: LeafPoint;
   startXy: [number, number];
   startY: number;
+  /** Past the drag threshold; a release before this springs the leaf back. */
+  committed: boolean;
 }
 
 /** Pointer down on a page, waiting for enough travel to choose a turn. */
@@ -103,10 +105,19 @@ export function useTurnInput(
     return best ? { half: best.half, d: best.d, y: best.y } : null;
   };
 
+  const publishMotion = (progress: number, side: TurnSide | null) => {
+    // Quantize so chrome re-renders on visible steps without flooding React every subpixel.
+    const quantized = side == null ? 0 : Math.round(progress * 1000) / 1000;
+    const s = useReader.getState();
+    if (s.turnProgress === quantized && s.turnSide === side) return;
+    s.setTurnMotion(quantized, side);
+  };
+
   const startCrossfade = (side: TurnSide) => {
     const s = useReader.getState();
     s.setTurning(side);
     fade.current = { side, t: 0, landed: false };
+    publishMotion(0, side);
     invalidate();
   };
 
@@ -115,6 +126,7 @@ export function useTurnInput(
     if (s.reducedMotion) return startCrossfade(side);
     s.setTurning(side);
     engine.turn(side, grabY);
+    publishMotion(engine.fold.progress, side);
     invalidate();
   };
 
@@ -129,10 +141,16 @@ export function useTurnInput(
     return Math.max(0, raw) * ((2 * PAGE_W) / tuning.dragFullTurnPx);
   };
 
-  const beginGrab = (side: TurnSide, hit: Hit, startXy: [number, number], xy: [number, number]) => {
+  const beginGrab = (
+    side: TurnSide,
+    hit: Hit,
+    startXy: [number, number],
+    xy: [number, number],
+    committed: boolean,
+  ) => {
     const s = useReader.getState();
     const g: LeafPoint = { d: Math.max(hit.d, 0.35 * PAGE_W), y: hit.y };
-    grab.current = { side, g, startXy, startY: hit.y };
+    grab.current = { side, g, startXy, startY: hit.y, committed };
     pending.current = null;
     if (s.reducedMotion) return;
     s.setTurning(side);
@@ -142,14 +160,15 @@ export function useTurnInput(
     // The corner stays on the pointer. A fixed pixel ratio raced it to the spine.
     const qD = projected ? Math.min(g.d, projected.d) : g.d;
     engine.drag({ d: qD, y: leafY }, performance.now());
+    publishMotion(engine.fold.progress, side);
     invalidate();
   };
 
   useDrag(
     ({ first, last, tap, xy, initial, velocity: [vx], direction: [dx], event }) => {
-      event?.preventDefault?.();
       const s = useReader.getState();
-      if (s.exploring) return;
+      if (s.coverState !== "open") return;
+      event?.preventDefault?.();
 
       if (tap) {
         if (grab.current) {
@@ -184,10 +203,6 @@ export function useTurnInput(
       if (pending.current && !grab.current) {
         const { hit, startXy } = pending.current;
         const dxPx = xy[0] - startXy[0];
-        if (Math.abs(dxPx) < tuning.dragThresholdPx) {
-          if (last) pending.current = null;
-          return;
-        }
         const towardSpine = hit.half === 1 ? dxPx > 0 : dxPx < 0;
         const side: TurnSide = hit.half;
         if (!towardSpine) {
@@ -198,13 +213,18 @@ export function useTurnInput(
           pending.current = null;
           return;
         }
-        beginGrab(side, hit, startXy, xy);
+        // Follow from flat as soon as the finger moves toward the spine; commit past the threshold.
+        beginGrab(side, hit, startXy, xy, Math.abs(dxPx) >= tuning.dragThresholdPx);
       }
 
       const held = grab.current;
       if (!held) {
         if (last) pending.current = null;
         return;
+      }
+
+      if (!held.committed && Math.abs(xy[0] - held.startXy[0]) >= tuning.dragThresholdPx) {
+        held.committed = true;
       }
 
       const travel = screenProgress(held.side, held.startXy[0], xy[0]);
@@ -214,7 +234,7 @@ export function useTurnInput(
 
       if (s.reducedMotion) {
         if (last) {
-          if (travel > 0.08 * PAGE_W || flick) {
+          if (held.committed && (travel > 0.08 * PAGE_W || flick)) {
             const focus = useReader.getState().focus;
             if (focus !== null) useReader.setState({ pendingFocus: focus });
             startCrossfade(held.side);
@@ -229,8 +249,10 @@ export function useTurnInput(
       const leafY = projected?.y ?? held.startY;
       const qD = projected ? Math.min(held.g.d, projected.d) : held.g.d - travel;
       engine.drag({ d: qD, y: leafY }, performance.now());
+      publishMotion(engine.fold.progress, held.side);
       if (last) {
-        engine.release(flick, performance.now(), tuning.commitProgress);
+        // Before the threshold a release always returns the leaf, like a cancelled turn.
+        engine.release(flick, performance.now(), held.committed);
         const focus = useReader.getState().focus;
         if (engine.phase === "settling" && focus !== null) {
           useReader.setState({ pendingFocus: focus });
@@ -262,9 +284,15 @@ export function useTurnInput(
   useFrame((_, dt) => {
     const step = Math.min(dt, 1 / 20);
     const outcome = engine.step(step);
-    if (outcome === "landed") useReader.getState().land(engine.side);
-    else if (outcome === "returned") useReader.getState().setTurning(null);
-    if (engine.animating) invalidate();
+    // Book owns the landed handoff so textures and uniforms update before draw.
+    if (outcome === "returned") useReader.getState().setTurning(null);
+
+    if (engine.active) {
+      publishMotion(engine.fold.progress, engine.side);
+      invalidate();
+    } else if (outcome === "returned") {
+      publishMotion(0, null);
+    }
 
     const f = fade.current;
     if (f) {
@@ -273,10 +301,12 @@ export function useTurnInput(
         f.landed = true;
         useReader.getState().land(f.side);
       }
+      if (!f.landed) publishMotion(Math.min(1, f.t), f.side);
       ink.value = f.t < 1 ? 1 - f.t : Math.min(1, f.t - 1);
       if (f.t >= 2) {
         ink.value = 1;
         fade.current = null;
+        publishMotion(0, null);
       }
       invalidate();
     }

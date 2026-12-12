@@ -294,7 +294,7 @@ function blockHeight(blocks: Block[], s: number, lh: number, gap: number): numbe
         break;
       default: {
         const unreachable: never = b;
-        throw new Error(`Unknown block ${(unreachable as Block).kind}`);
+        throw new Error(`Unhandled block: ${JSON.stringify(unreachable)}`);
       }
     }
   }
@@ -372,13 +372,13 @@ function fitMushafPage(
 ): FittedPage {
   const width = frame.textRight - frame.textLeft;
   const folioH = 0.024 * h;
-  const keyH = rtl ? 0 : 0.028 * h;
+  const keyH = rtl ? 0 : 0.015 * h;
   const available = frame.textBottom - frame.textTop - folioH - keyH;
   const texts = (seg: PageSegment) => (rtl ? seg.ayahs : seg.transliteration);
   const names = (seg: PageSegment) => nameOf(seg, rtl);
 
   const start = rtl ? 0.095 * w : 0.055 * w;
-  // Dense faces (two surah openings on one page) need room below the old 70% floor.
+  // Dense faces (two surah openings on one page) need a lower size floor.
   const floor = Math.max(11, start * 0.32);
   // Keep enough leading that descenders and diacritics do not collide.
   const lhFloor = rtl ? 1.45 : 1.55;
@@ -414,38 +414,6 @@ function fitMushafPage(
     break;
   }
   return { frame, blocks, s, lh, space, gap, blockH, available };
-}
-
-/** True when a face still cannot fit after the smallest readable type. */
-export function pageOverflows(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  page: BookPage,
-  font: string,
-): boolean {
-  const rtl = page.kind === "arabic";
-  const fit = fitMushafPage(ctx, w, h, page, font, rtl);
-  return fit.blockH > fit.available;
-}
-
-/** Layout metrics after fitting; used for overflow diagnostics. */
-export function measurePageFit(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  page: BookPage,
-  font: string,
-): { blockH: number; available: number; s: number; lh: number; overflow: number } {
-  const rtl = page.kind === "arabic";
-  const fit = fitMushafPage(ctx, w, h, page, font, rtl);
-  return {
-    blockH: fit.blockH,
-    available: fit.available,
-    s: fit.s,
-    lh: fit.lh,
-    overflow: fit.blockH - fit.available,
-  };
 }
 
 function drawMushafPage(
@@ -506,18 +474,18 @@ function drawMushafPage(
       }
       default: {
         const unreachable: never = b;
-        throw new Error(`Unknown block ${(unreachable as Block).kind}`);
+        throw new Error(`Unhandled block: ${JSON.stringify(unreachable)}`);
       }
     }
   }
 
   if (!rtl) {
     ctx.fillStyle = GLOSS;
-    ctx.font = `${Math.max(11, 0.016 * h)}px ${font}`;
+    ctx.font = `${Math.max(9, 0.01 * h)}px ${font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.direction = "ltr";
-    ctx.fillText(TRANSLITERATION_KEY, cx, frame.textBottom - folioH - 2);
+    ctx.fillText(TRANSLITERATION_KEY, cx, frame.textBottom - folioH - 1);
   }
 
   ctx.fillStyle = GLOSS;
@@ -529,7 +497,7 @@ function drawMushafPage(
 }
 
 /** Bump when on-page type metrics change so texture caches redraw. */
-export const PAGE_DRAW_REVISION = 5;
+export const PAGE_DRAW_REVISION = 6;
 
 /** Draws one printed face: Arabic or its facing transliteration. */
 export function drawBookPage(
