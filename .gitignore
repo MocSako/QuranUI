@@ -6,5 +6,6 @@ next-env.d.ts
 .taste-skill/
 .remember/
 .cursor/
+.superpowers/
 .env*
 .DS_Store
