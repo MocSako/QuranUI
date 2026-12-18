@@ -10,6 +10,7 @@ import {
   MUSHAF_PAGES,
   juzForPage,
   showsBasmala,
+  verseMeaning,
   type PageSegment,
 } from "@/book/samplePages";
 import { useReader } from "@/state/reader";
@@ -36,26 +37,6 @@ function spreadCopy(leaves: Leaf[], position: number): SpreadCopy {
   const juz = juzForPage(position);
   const meta = first ? `${first.meaning} · page ${position} of ${MUSHAF_PAGES} · juz ${juz}` : "";
   return { title, meta, segments };
-}
-
-function EnglishArticles({ segments }: { segments: PageSegment[] }) {
-  return (
-    <>
-      {segments.map((seg) => (
-        <article key={`${seg.surah}-${seg.start}`}>
-          <h2>
-            {seg.nameLatin} {seg.start}–{seg.end}
-          </h2>
-          {showsBasmala(seg) && <p className={styles.basmala}>{BASMALA_ENGLISH}</p>}
-          <ol start={seg.start}>
-            {seg.english.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ol>
-        </article>
-      ))}
-    </>
-  );
 }
 
 function TitleChrome() {
@@ -101,64 +82,23 @@ function TitleChrome() {
   );
 }
 
-function EnglishPanel() {
-  const leaves = useReader((s) => s.leaves);
-  const position = useReader((s) => s.position);
-  const side = useReader((s) => s.turnSide);
-  const from = spreadCopy(leaves, position);
-  const to = side != null ? spreadCopy(leaves, position + side) : from;
-  const turning = side != null && (from.segments.length > 0 || to.segments.length > 0);
-  const crossRef = useRef<HTMLDivElement>(null);
-  const fromRef = useRef<HTMLDivElement>(null);
-  const toRef = useRef<HTMLDivElement>(null);
-  const heightsRef = useRef<{ from: number; to: number } | null>(null);
-
-  useLayoutEffect(() => {
-    if (!turning) {
-      heightsRef.current = null;
-      if (crossRef.current) crossRef.current.style.height = "";
-      return;
-    }
-    heightsRef.current = {
-      from: fromRef.current?.offsetHeight ?? 0,
-      to: toRef.current?.offsetHeight ?? 0,
-    };
-    const p = useReader.getState().turnProgress;
-    const h = heightsRef.current;
-    if (crossRef.current) crossRef.current.style.height = `${h.from + (h.to - h.from) * p}px`;
-  }, [turning, from.segments, to.segments]);
-
-  useEffect(() => {
-    const apply = (s: ReturnType<typeof useReader.getState>) => {
-      const p = s.turnSide == null ? 0 : s.turnProgress;
-      if (fromRef.current) fromRef.current.style.opacity = String(s.turnSide == null ? 1 : 1 - p);
-      if (toRef.current) toRef.current.style.opacity = String(p);
-      const h = heightsRef.current;
-      if (crossRef.current && h) crossRef.current.style.height = `${h.from + (h.to - h.from) * p}px`;
-      if (crossRef.current && s.turnSide == null) crossRef.current.style.height = "";
-    };
-    apply(useReader.getState());
-    return useReader.subscribe(apply);
-  }, []);
-
-  if (from.segments.length === 0 && to.segments.length === 0) return null;
-
+function VerseCard() {
+  const verse = useReader((s) => s.verse);
+  const focus = useReader((s) => s.focus);
+  const closeVerse = useReader((s) => s.closeVerse);
+  if (!verse || focus == null) return null;
+  const meaning = verseMeaning(verse.surah, verse.ayah);
+  if (!meaning) return null;
+  const label = `${meaning.nameLatin} ${verse.ayah}`;
   return (
-    <section className={styles.panel} aria-label="English of the open page">
-      <div ref={crossRef} className={styles.panelCross}>
-        <div ref={fromRef} className={turning ? styles.panelLayer : undefined} style={turning ? { opacity: 1 } : undefined}>
-          <div className={styles.inner}>
-            <EnglishArticles segments={from.segments} />
-          </div>
-        </div>
-        {turning && (
-          <div ref={toRef} className={styles.panelLayer} style={{ opacity: 0 }} aria-hidden="true">
-            <div className={styles.inner}>
-              <EnglishArticles segments={to.segments} />
-            </div>
-          </div>
-        )}
+    <section className={styles.verse} role="status" aria-label={`Meaning of ${label}`}>
+      <div className={styles.verseHead}>
+        <h2>{label}</h2>
+        <button type="button" className={styles.secondary} onClick={closeVerse}>
+          Close
+        </button>
       </div>
+      <p>{meaning.english}</p>
     </section>
   );
 }
@@ -167,7 +107,7 @@ function Attribution() {
   return (
     <>
       <p className={styles.hint}>
-        Tap a page to read it. While it is open, drag it from the outer edge in toward the spine to turn it.
+        Tap a page to read it. On an open page, tap a verse marker for the meaning. Drag from the outer edge in toward the spine to turn.
       </p>
       <p className={styles.credit}>
         Arabic text: <a href="https://tanzil.net">Tanzil Project</a>, CC BY 3.0. Transliteration:{" "}
@@ -265,7 +205,6 @@ export function Reader() {
   const returnSourcesFocus = useRef(false);
   const prevCoverRef = useRef(coverState);
   const [sessionChecked, setSessionChecked] = useState(false);
-  const [showEnglish, setShowEnglish] = useState(true);
   const [indexOpen, setIndexOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [phone, setPhone] = useState(false);
@@ -323,21 +262,23 @@ export function Reader() {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (e.key === "Escape") {
-        if (sourcesOpen) {
-          returnSourcesFocus.current = true;
+        if (e.key === "Escape") {
+          if (sourcesOpen) {
+            returnSourcesFocus.current = true;
+            setSourcesOpen(false);
+          } else if (indexOpen) setIndexOpen(false);
+          else if (useReader.getState().verse) useReader.getState().closeVerse();
+          else useReader.getState().clearFocus();
+          e.preventDefault();
+          return;
+        }
+        if (!typing && (e.key === "/" || e.key === "g" || e.key === "G")) {
           setSourcesOpen(false);
-        } else if (indexOpen) setIndexOpen(false);
-        else useReader.getState().clearFocus();
-        e.preventDefault();
-        return;
-      }
-      if (!typing && (e.key === "/" || e.key === "g" || e.key === "G")) {
-        setSourcesOpen(false);
-        setIndexOpen(true);
-        e.preventDefault();
-        return;
-      }
+          setIndexOpen(true);
+          useReader.getState().closeVerse();
+          e.preventDefault();
+          return;
+        }
       if (indexOpen || sourcesOpen || typing) return;
       // A right-bound book: the next page lies to the left.
       if (e.key === "ArrowLeft" || e.key === "PageDown") requestTurn(1);
@@ -373,7 +314,6 @@ export function Reader() {
       ref={mainRef}
       tabIndex={-1}
       className={styles.reader}
-      data-english={(isOpen && showEnglish) || undefined}
       data-open={isOpen || undefined}
       data-index={indexOpen || undefined}
     >
@@ -440,20 +380,10 @@ export function Reader() {
                 onClick={() => {
                   setSourcesOpen(false);
                   setIndexOpen((on) => !on);
+                  useReader.getState().closeVerse();
                 }}
               >
                 Index
-              </button>
-              <button
-                type="button"
-                className={styles.secondary}
-                aria-pressed={showEnglish}
-                onClick={() => {
-                  setSourcesOpen(false);
-                  setShowEnglish((on) => !on);
-                }}
-              >
-                English
               </button>
               <button
                 type="button"
@@ -519,7 +449,7 @@ export function Reader() {
         </header>
       )}
 
-      {isOpen && showEnglish && <EnglishPanel />}
+      {isOpen && <VerseCard />}
 
       {isOpen && !phone && (
         <footer className={styles.foot} data-visible={barVisible}>
@@ -538,10 +468,22 @@ export function Reader() {
           {segments.map((seg) => (
             <article key={`${seg.surah}-${seg.start}`} lang="ar" dir="rtl">
               <h2>{seg.nameArabic}</h2>
-              {showsBasmala(seg) && <p>{BASMALA}</p>}
+              {showsBasmala(seg) && (
+                <p>
+                  {BASMALA}{" "}
+                  <span lang="en" dir="ltr">
+                    {BASMALA_ENGLISH}
+                  </span>
+                </p>
+              )}
               <ol start={seg.start}>
                 {seg.ayahs.map((a, i) => (
-                  <li key={i}>{a}</li>
+                  <li key={i}>
+                    <span>{a}</span>{" "}
+                    <span lang="en" dir="ltr">
+                      {seg.english[i]}
+                    </span>
+                  </li>
                 ))}
               </ol>
             </article>

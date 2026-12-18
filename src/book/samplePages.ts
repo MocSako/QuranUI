@@ -123,3 +123,11 @@ export function juzForPage(page: number): number {
 export function showsBasmala(segment: PageSegment): boolean {
   return segment.start === 1 && segment.surah !== 1 && segment.surah !== 9;
 }
+
+/** English of one ayah, with the surah's Latin name. */
+export function verseMeaning(surah: number, ayah: number): { nameLatin: string; english: string } | null {
+  const info = SURAHS[surah - 1];
+  const line = english[String(surah)]?.[ayah - 1];
+  if (!info || line == null) return null;
+  return { nameLatin: info.nameLatin, english: line };
+}

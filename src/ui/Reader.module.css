@@ -359,69 +359,39 @@
   white-space: nowrap;
 }
 
-/* English of the open surah, under the book so the pages stay fully visible. */
-.panel {
-  position: relative;
-  z-index: 2;
-  flex: 0 1 auto;
-  max-height: 20%;
+/* One verse's meaning, over the lower part of the zoomed page. */
+.verse {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(calc(100% - 2 * var(--gutter)), var(--column));
+  max-height: 40vh;
   overflow: auto;
   background: var(--surface);
+  padding: 12px var(--gutter) 16px;
 }
 
-.panelCross {
-  position: relative;
-  overflow: hidden;
+.verseHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 
-.panelLayer {
-  width: 100%;
-}
-
-.panelLayer + .panelLayer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-}
-
-.reader[data-english="true"] .foot {
-  position: relative;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.panel .inner {
-  padding-top: 10px;
-  padding-bottom: 12px;
-}
-
-.panel h2 {
+.verseHead h2 {
   margin: 0;
-  font-size: var(--size-small);
+  font-size: var(--size-section);
   font-weight: 600;
-  color: var(--meta);
 }
 
-.basmala {
-  margin-top: 6px;
-  color: var(--secondary);
-}
-
-.panel ol {
-  margin: 6px 0 0;
-  padding-left: 1.25em;
-}
-
-.panel li {
-  margin-bottom: 4px;
+.verse p {
+  margin: 0;
   font-size: var(--size-body);
   line-height: 1.45;
   color: var(--secondary);
-}
-
-.panel li::marker {
-  color: var(--meta);
 }
 
 /* The text of the open pages, for screen readers; the 3D book is a layer over it. */
@@ -584,10 +554,6 @@
   color: var(--meta);
 }
 
-.panel article + article {
-  margin-top: 20px;
-}
-
 .controlPhone {
   display: none;
 }
@@ -638,6 +604,11 @@
 
   .reader[data-open] {
     padding-bottom: var(--thumb-offset);
+  }
+
+  .verse {
+    bottom: var(--thumb-offset);
+    width: calc(100% - 2 * var(--gutter));
   }
 
   .bar {

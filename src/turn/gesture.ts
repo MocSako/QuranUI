@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useDrag } from "@use-gesture/react";
 import * as THREE from "three";
-import { canTurnBack, canTurnForward } from "@/book/leaves";
+import { canTurnBack, canTurnForward, faceOn } from "@/book/leaves";
+import { markAt, pageMarks } from "@/book/pageTexture";
 import { PAGE_H, PAGE_W } from "@/scene/geometry";
 import type { LeafPoint } from "@/scene/curl";
 import { useReader } from "@/state/reader";
@@ -94,6 +95,21 @@ export function useTurnInput(
     return { d: -half * local.x, y: local.y, dist };
   };
 
+  /** Texture point for a page-local hit. Left keeps canvas-left at the outer edge; the right face is flipped. */
+  const textureUv = (half: TurnSide, d: number, y: number): { u: number; v: number } => {
+    const v = (PAGE_H / 2 - y) / PAGE_H;
+    switch (half) {
+      case 1:
+        return { u: 1 - d / PAGE_W, v };
+      case -1:
+        return { u: d / PAGE_W, v };
+      default: {
+        const unreachable: never = half;
+        return unreachable;
+      }
+    }
+  };
+
   /** The nearer of the two page planes that the ray actually hits. */
   const hitBook = (clientX: number, clientY: number): Hit | null => {
     let best: (Hit & { dist: number }) | null = null;
@@ -178,6 +194,18 @@ export function useTurnInput(
         }
         pending.current = null;
         if (s.focus !== null) {
+          const hit = hitBook(xy[0], xy[1]);
+          if (hit && hit.half === s.focus && engine.phase === "rest" && !fade.current) {
+            const face = faceOn(s.leaves, s.position, hit.half);
+            if (face != null) {
+              const uv = textureUv(hit.half, hit.d, hit.y);
+              const mark = markAt(pageMarks(face), uv.u, uv.v);
+              if (mark) {
+                s.toggleVerse(mark.surah, mark.ayah);
+                return;
+              }
+            }
+          }
           s.clearFocus();
           return;
         }

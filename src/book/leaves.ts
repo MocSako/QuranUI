@@ -39,6 +39,20 @@ export function visiblePages(leaves: Leaf[], position: number): number[] {
   return [leaves[position - 1]?.b, leaves[position]?.a].filter((p): p is number => p != null);
 }
 
+/** The book page facing up on one half. Left is 1, right is −1. */
+export function faceOn(leaves: Leaf[], position: number, half: 1 | -1): number | null {
+  switch (half) {
+    case 1:
+      return leaves[position]?.a ?? null;
+    case -1:
+      return leaves[position - 1]?.b ?? null;
+    default: {
+      const unreachable: never = half;
+      return unreachable;
+    }
+  }
+}
+
 /** Whether Next or Previous can turn a leaf from this position. */
 export function canStep(leaves: Leaf[], position: number, dir: 1 | -1): boolean {
   return dir === 1 ? canTurnForward(leaves, position) : canTurnBack(position);

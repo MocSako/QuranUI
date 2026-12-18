@@ -10,6 +10,12 @@ export type NavLock = "auto" | "shown" | "hidden";
 
 export type CoverState = "closed" | "opening" | "open";
 
+/** The verse whose meaning is open. Not stored in the tab session. */
+export interface OpenVerse {
+  surah: number;
+  ayah: number;
+}
+
 const SESSION_KEY = "rehal:tab-state";
 
 interface TabSession {
@@ -63,6 +69,8 @@ interface ReaderState {
   navLock: NavLock;
   reducedMotion: boolean;
   coverState: CoverState;
+  /** Meaning open on the zoomed page, or null. */
+  verse: OpenVerse | null;
 
   setTurning: (side: TurnSide | null) => void;
   setTurnMotion: (progress: number, side: TurnSide | null) => void;
@@ -79,6 +87,9 @@ interface ReaderState {
   hideBar: () => void;
   setNavLock: (lock: NavLock) => void;
   setReducedMotion: (on: boolean) => void;
+  /** Opens that verse, or closes it when it is already open. */
+  toggleVerse: (surah: number, ayah: number) => void;
+  closeVerse: () => void;
   openBook: () => void;
   finishOpening: () => void;
   restoreSession: () => void;
@@ -97,12 +108,13 @@ export const useReader = create<ReaderState>((set, get) => ({
   navLock: "auto",
   reducedMotion: false,
   coverState: "closed",
+  verse: null,
 
   setTurning: (turning) =>
     set(
       turning === null
         ? { turning, turnProgress: 0, turnSide: null }
-        : { turning, turnSide: turning },
+        : { turning, turnSide: turning, verse: null },
     ),
   setTurnMotion: (turnProgress, turnSide) => set({ turnProgress, turnSide }),
   land: (side) =>
@@ -116,6 +128,7 @@ export const useReader = create<ReaderState>((set, get) => ({
         turnSide: null,
         focus: s.pendingFocus ?? s.focus,
         pendingFocus: null,
+        verse: null,
       };
     }),
   requestTurn: (side) => {
@@ -137,6 +150,7 @@ export const useReader = create<ReaderState>((set, get) => ({
     set((s) => ({
       focus: null,
       pendingFocus: null,
+      verse: null,
       barVisible: s.navLock !== "hidden",
     })),
   step: (dir) => {
@@ -157,6 +171,7 @@ export const useReader = create<ReaderState>((set, get) => ({
       request: null,
       focus: null,
       pendingFocus: null,
+      verse: null,
     });
   },
   goToSurah: (n) => {
@@ -177,6 +192,11 @@ export const useReader = create<ReaderState>((set, get) => ({
   },
   setNavLock: (navLock) => set({ navLock, barVisible: navLock !== "hidden" }),
   setReducedMotion: (reducedMotion) => set({ reducedMotion }),
+  toggleVerse: (surah, ayah) =>
+    set((s) => ({
+      verse: s.verse?.surah === surah && s.verse.ayah === ayah ? null : { surah, ayah },
+    })),
+  closeVerse: () => set({ verse: null }),
   openBook: () => {
     const s = get();
     if (s.coverState !== "closed") return;

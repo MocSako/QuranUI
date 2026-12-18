@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { drawBookPage, drawPaper, PAGE_DRAW_REVISION } from "@/book/pageTexture";
+import { clearPageMarks, drawBookPage, drawPaper, PAGE_DRAW_REVISION, setPageMarks } from "@/book/pageTexture";
 import { BOOK_PAGES, MUSHAF_PAGES } from "@/book/samplePages";
 import { PAGE_H, PAGE_W } from "./geometry";
 import { useReader } from "@/state/reader";
@@ -73,12 +73,9 @@ export function usePageTextures(): PageTextures {
     const paint = (n: number) => {
       const page = BOOK_PAGES[n - 1];
       if (!page) return;
-      const tex = canvasTexture(
-        size[0],
-        size[1],
-        (ctx) => drawBookPage(ctx, size[0], size[1], page, family, latin),
-        anisotropy,
-      );
+      const tex = canvasTexture(size[0], size[1], (ctx) => {
+        setPageMarks(n, drawBookPage(ctx, size[0], size[1], page, family, latin));
+      }, anisotropy);
       cache.current.set(n, tex);
     };
 
@@ -97,6 +94,7 @@ export function usePageTextures(): PageTextures {
         if (cacheKey.current !== key) {
           cache.current.forEach((t) => t.dispose());
           cache.current.clear();
+          clearPageMarks();
           cacheKey.current = key;
         }
         for (const n of want) {
@@ -114,6 +112,7 @@ export function usePageTextures(): PageTextures {
           if (keep.has(n)) continue;
           tex.dispose();
           cache.current.delete(n);
+          clearPageMarks(n);
         }
         setPages(new Map(cache.current));
         invalidate();
@@ -129,6 +128,7 @@ export function usePageTextures(): PageTextures {
     () => () => {
       cache.current.forEach((t) => t.dispose());
       cache.current.clear();
+      clearPageMarks();
     },
     [],
   );

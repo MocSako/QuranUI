@@ -149,7 +149,20 @@ function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number): PageFra
   return { textLeft: inset, textRight: w - inset, textTop: inset, textBottom: h - inset };
 }
 
-type Token = { kind: "word"; text: string; width: number } | { kind: "marker"; n: number; width: number };
+type Token =
+  | { kind: "word"; text: string; width: number }
+  | { kind: "marker"; surah: number; n: number; width: number };
+
+/** A verse ring in texture space. `u` runs from the left, `v` from the top. */
+export interface AyahMark {
+  surah: number;
+  ayah: number;
+  u: number;
+  v: number;
+  /** Hit ellipse, about one and a half times the drawn ring. */
+  rx: number;
+  ry: number;
+}
 
 function layoutLines(ctx: CanvasRenderingContext2D, tokens: Token[], width: number, space: number): Token[][] {
   const lines: Token[][] = [];
@@ -238,14 +251,20 @@ type Block =
   | { kind: "basmala" }
   | { kind: "lines"; lines: Token[][] };
 
-function ayahTokens(ctx: CanvasRenderingContext2D, texts: string[], start: number, marker: number): Token[] {
+function ayahTokens(
+  ctx: CanvasRenderingContext2D,
+  texts: string[],
+  surah: number,
+  start: number,
+  marker: number,
+): Token[] {
   const tokens: Token[] = [];
   texts.forEach((ayah, i) => {
     for (const word of ayah.split(" ")) {
       if (!word) continue;
       tokens.push({ kind: "word", text: word, width: ctx.measureText(word).width });
     }
-    tokens.push({ kind: "marker", n: start + i, width: marker });
+    tokens.push({ kind: "marker", surah, n: start + i, width: marker });
   });
   return tokens;
 }
@@ -271,7 +290,10 @@ function layoutBlocks(
     } else {
       blocks.push({ kind: "kicker", text: `${names(seg)} ${seg.start}–${seg.end}` });
     }
-    blocks.push({ kind: "lines", lines: layoutLines(ctx, ayahTokens(ctx, texts(seg), seg.start, s * 0.98), width, space) });
+    blocks.push({
+      kind: "lines",
+      lines: layoutLines(ctx, ayahTokens(ctx, texts(seg), seg.surah, seg.start, s * 0.98), width, space),
+    });
   }
   return blocks;
 }
@@ -311,6 +333,9 @@ function paintLines(
   space: number,
   font: string,
   rtl: boolean,
+  pageW: number,
+  pageH: number,
+  marks: AyahMark[],
 ): number {
   const width = frame.textRight - frame.textLeft;
   const cx = (frame.textLeft + frame.textRight) / 2;
@@ -333,7 +358,11 @@ function paintLines(
         ctx.direction = rtl ? "rtl" : "ltr";
         ctx.fillText(t.text, x, baseline);
       } else {
-        drawMarker(ctx, x + (rtl ? -t.width / 2 : t.width / 2), baseline - s * (rtl ? 0.28 : 0.22), s, t.n, font, rtl ? "arabic" : "western");
+        const mx = x + (rtl ? -t.width / 2 : t.width / 2);
+        const my = baseline - s * (rtl ? 0.28 : 0.22);
+        drawMarker(ctx, mx, my, s, t.n, font, rtl ? "arabic" : "western");
+        const hit = s * 0.44 * 1.5;
+        marks.push({ surah: t.surah, ayah: t.n, u: mx / pageW, v: my / pageH, rx: hit / pageW, ry: hit / pageH });
       }
       x += (rtl ? -1 : 1) * (t.width + gap);
     }
@@ -423,7 +452,8 @@ function drawMushafPage(
   page: BookPage,
   font: string,
   rtl: boolean,
-): void {
+): AyahMark[] {
+  const marks: AyahMark[] = [];
   drawPaper(ctx, w, h, page.mushafPage * 31 + (rtl ? 7 : 19));
   const frame = drawFrame(ctx, w, h);
   const { blocks, s, lh, space, gap, blockH, available } = fitMushafPage(ctx, w, h, page, font, rtl, frame);
@@ -468,7 +498,7 @@ function drawMushafPage(
         break;
       }
       case "lines": {
-        y = paintLines(ctx, b.lines, frame, y, s, lh, space, font, rtl);
+        y = paintLines(ctx, b.lines, frame, y, s, lh, space, font, rtl, w, h, marks);
         y += gap;
         break;
       }
@@ -494,10 +524,11 @@ function drawMushafPage(
   ctx.textBaseline = "middle";
   ctx.direction = rtl ? "rtl" : "ltr";
   ctx.fillText(rtl ? arabicNumber(page.mushafPage) : String(page.mushafPage), cx, frame.textBottom - folioH / 2);
+  return marks;
 }
 
 /** Bump when on-page type metrics change so texture caches redraw. */
-export const PAGE_DRAW_REVISION = 6;
+export const PAGE_DRAW_REVISION = 7;
 
 /** Draws one printed face: Arabic or its facing transliteration. */
 export function drawBookPage(
@@ -507,17 +538,47 @@ export function drawBookPage(
   page: BookPage,
   arabicFont: string,
   latinFont: string,
-): void {
+): AyahMark[] {
   switch (page.kind) {
     case "arabic":
-      drawMushafPage(ctx, w, h, page, arabicFont, true);
-      return;
+      return drawMushafPage(ctx, w, h, page, arabicFont, true);
     case "transliteration":
-      drawMushafPage(ctx, w, h, page, latinFont, false);
-      return;
+      return drawMushafPage(ctx, w, h, page, latinFont, false);
     default: {
       const unreachable: never = page.kind;
       throw new Error(`Unknown page ${unreachable}`);
     }
   }
+}
+
+const marksByPage = new Map<number, readonly AyahMark[]>();
+
+/** Verse rings for a painted book page. Empty until that face has been drawn. */
+export function pageMarks(bookPage: number): readonly AyahMark[] {
+  return marksByPage.get(bookPage) ?? [];
+}
+
+export function setPageMarks(bookPage: number, marks: readonly AyahMark[]): void {
+  marksByPage.set(bookPage, marks);
+}
+
+export function clearPageMarks(bookPage?: number): void {
+  if (bookPage == null) marksByPage.clear();
+  else marksByPage.delete(bookPage);
+}
+
+/** The nearest medallion whose ellipse contains the texture point. */
+export function markAt(marks: readonly AyahMark[], u: number, v: number): AyahMark | null {
+  let best: AyahMark | null = null;
+  let bestD = 1;
+  for (const mark of marks) {
+    const du = (u - mark.u) / mark.rx;
+    const dv = (v - mark.v) / mark.ry;
+    const d = du * du + dv * dv;
+    if (d <= bestD) {
+      best = mark;
+      bestD = d;
+    }
+  }
+  return best;
 }
