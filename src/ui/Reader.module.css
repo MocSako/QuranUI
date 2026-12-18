@@ -704,3 +704,58 @@
     --thumb-offset: calc(8px + var(--hit) + 10px + env(safe-area-inset-bottom));
   }
 }
+
+.edgeTurns {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .edgeTurns {
+    display: contents;
+  }
+
+  .edgeTurn {
+    position: absolute;
+    top: env(safe-area-inset-top);
+    bottom: var(--thumb-offset);
+    width: 40px;
+    z-index: 6;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: #f2efe8;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    line-height: 1;
+    transition: opacity var(--fade) var(--ease-out);
+  }
+
+  .edgeNext {
+    left: 0;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgePrev {
+    right: 0;
+    background: linear-gradient(270deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgeTurn:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+
+  .edgeTurns[data-visible="false"] .edgeTurn {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 699px) and (pointer: coarse) {
+  .edgeTurn {
+    width: var(--hit);
+  }
+}

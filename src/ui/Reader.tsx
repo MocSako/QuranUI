@@ -210,6 +210,7 @@ export function Reader() {
   const [phone, setPhone] = useState(false);
 
   const isOpen = coverState === "open";
+  const chromeUp = barVisible || indexOpen || sourcesOpen;
   const { title, segments } = spreadCopy(leaves, position);
   const canNext = canStep(leaves, position, 1);
   const canPrev = canStep(leaves, position, -1);
@@ -450,6 +451,39 @@ export function Reader() {
       )}
 
       {isOpen && <VerseCard />}
+
+      {isOpen && phone && focus != null && chromeUp && (
+        <div
+          className={styles.edgeTurns}
+          data-visible={chromeUp ? true : false}
+          aria-hidden={!chromeUp}
+        >
+          <button
+            type="button"
+            className={`${styles.edgeTurn} ${styles.edgeNext}`}
+            aria-label="Next page"
+            disabled={!canNext}
+            onClick={() => {
+              setSourcesOpen(false);
+              requestTurn(1);
+            }}
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.edgeTurn} ${styles.edgePrev}`}
+            aria-label="Previous page"
+            disabled={!canPrev}
+            onClick={() => {
+              setSourcesOpen(false);
+              requestTurn(-1);
+            }}
+          >
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      )}
 
       {isOpen && !phone && (
         <footer className={styles.foot} data-visible={barVisible}>
