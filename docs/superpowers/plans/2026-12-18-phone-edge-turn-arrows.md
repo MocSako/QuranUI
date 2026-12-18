@@ -96,53 +96,13 @@ Pinned hide sets `barVisible` false and shows the reveal button; Index/Sources f
 
 - [ ] **Step 2: Style the strips in `Reader.module.css`**
 
-Add base rules (hidden on wide by default — only enable inside the phone media query):
+Default: no strips on wide. All strip rules live under `@media (max-width: 699px)` (where `--thumb-offset` already exists). Wrapper uses `display: contents` so only the buttons are positioned. `z-index: 6` keeps strips under `.verse` (7), Sources/Index (8), and `.bar` (9).
 
 ```css
 .edgeTurns {
   display: none;
 }
 
-.edgeTurn {
-  position: absolute;
-  top: env(safe-area-inset-top);
-  bottom: var(--thumb-offset);
-  width: 40px;
-  z-index: 6;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--text, #f2efe8);
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  line-height: 1;
-  transition: opacity var(--fade) var(--ease-out);
-}
-
-.edgeNext {
-  left: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent);
-}
-
-.edgePrev {
-  right: 0;
-  background: linear-gradient(270deg, rgba(0, 0, 0, 0.35), transparent);
-}
-
-.edgeTurn:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
-
-```
-
-Put all edge-strip rules inside `@media (max-width: 699px)` (where `--thumb-offset` already exists). Wrapper can be `display: contents` so only the two buttons take part in layout. Fade the same way as the bar:
-
-```css
 @media (max-width: 699px) {
   .edgeTurns {
     display: contents;
@@ -154,7 +114,32 @@ Put all edge-strip rules inside `@media (max-width: 699px)` (where `--thumb-offs
     bottom: var(--thumb-offset);
     width: 40px;
     z-index: 6;
-    /* …gradient, chevron, transition as above… */
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: #f2efe8;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    line-height: 1;
+    transition: opacity var(--fade) var(--ease-out);
+  }
+
+  .edgeNext {
+    left: 0;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgePrev {
+    right: 0;
+    background: linear-gradient(270deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgeTurn:disabled {
+    opacity: 0.25;
+    cursor: default;
   }
 
   .edgeTurns[data-visible="false"] .edgeTurn {
@@ -162,19 +147,15 @@ Put all edge-strip rules inside `@media (max-width: 699px)` (where `--thumb-offs
     pointer-events: none;
   }
 }
-```
 
-Use `data-visible={chromeUp ? true : false}` so the fade matches `.bar[data-visible="false"]`. Keep `z-index: 6` so `.verse` (7), Sources/Index (8), and `.bar` (9) stay above. Hit target width 40px (within 36–44). Bottom stops at `var(--thumb-offset)` so strips clear the thumb bar.
-
-Also under the coarse-pointer phone query if needed, keep the hit area at least `--hit` wide (44px) so taps are comfortable:
-
-```css
 @media (max-width: 699px) and (pointer: coarse) {
   .edgeTurn {
     width: var(--hit);
   }
 }
 ```
+
+Use `data-visible={chromeUp ? true : false}` so the fade matches `.bar[data-visible="false"]`.
 
 - [ ] **Step 3: Typecheck**
 
