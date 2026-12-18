@@ -149,8 +149,14 @@ function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number): PageFra
   return { textLeft: inset, textRight: w - inset, textTop: inset, textBottom: h - inset };
 }
 
+/** An ayah whose words are drawn in the ring's deep gold. */
+export interface PaintedAyah {
+  surah: number;
+  ayah: number;
+}
+
 type Token =
-  | { kind: "word"; text: string; width: number }
+  | { kind: "word"; text: string; width: number; surah: number; ayah: number }
   | { kind: "marker"; surah: number; n: number; width: number };
 
 /** A verse ring in texture space. `u` runs from the left, `v` from the top. */
@@ -262,7 +268,7 @@ function ayahTokens(
   texts.forEach((ayah, i) => {
     for (const word of ayah.split(" ")) {
       if (!word) continue;
-      tokens.push({ kind: "word", text: word, width: ctx.measureText(word).width });
+      tokens.push({ kind: "word", text: word, width: ctx.measureText(word).width, surah, ayah: start + i });
     }
     tokens.push({ kind: "marker", surah, n: start + i, width: marker });
   });
@@ -336,6 +342,7 @@ function paintLines(
   pageW: number,
   pageH: number,
   marks: AyahMark[],
+  open: PaintedAyah | null,
 ): number {
   const width = frame.textRight - frame.textLeft;
   const cx = (frame.textLeft + frame.textRight) / 2;
@@ -351,7 +358,7 @@ function paintLines(
     const baseline = y + lh * (rtl ? 0.62 : 0.72);
     for (const t of line) {
       if (t.kind === "word") {
-        ctx.fillStyle = INK;
+        ctx.fillStyle = open && t.surah === open.surah && t.ayah === open.ayah ? GOLD_DEEP : INK;
         ctx.font = `${s}px ${font}`;
         ctx.textAlign = rtl ? "right" : "left";
         ctx.textBaseline = "alphabetic";
@@ -452,6 +459,7 @@ function drawMushafPage(
   page: BookPage,
   font: string,
   rtl: boolean,
+  open: PaintedAyah | null,
 ): AyahMark[] {
   const marks: AyahMark[] = [];
   drawPaper(ctx, w, h, page.mushafPage * 31 + (rtl ? 7 : 19));
@@ -498,7 +506,7 @@ function drawMushafPage(
         break;
       }
       case "lines": {
-        y = paintLines(ctx, b.lines, frame, y, s, lh, space, font, rtl, w, h, marks);
+        y = paintLines(ctx, b.lines, frame, y, s, lh, space, font, rtl, w, h, marks, open);
         y += gap;
         break;
       }
@@ -538,12 +546,13 @@ export function drawBookPage(
   page: BookPage,
   arabicFont: string,
   latinFont: string,
+  open: PaintedAyah | null = null,
 ): AyahMark[] {
   switch (page.kind) {
     case "arabic":
-      return drawMushafPage(ctx, w, h, page, arabicFont, true);
+      return drawMushafPage(ctx, w, h, page, arabicFont, true, open);
     case "transliteration":
-      return drawMushafPage(ctx, w, h, page, latinFont, false);
+      return drawMushafPage(ctx, w, h, page, latinFont, false, open);
     default: {
       const unreachable: never = page.kind;
       throw new Error(`Unknown page ${unreachable}`);

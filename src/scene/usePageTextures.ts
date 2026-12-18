@@ -1,10 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { clearPageMarks, drawBookPage, drawPaper, PAGE_DRAW_REVISION, setPageMarks } from "@/book/pageTexture";
-import { BOOK_PAGES, MUSHAF_PAGES } from "@/book/samplePages";
+import {
+  clearPageMarks,
+  drawBookPage,
+  drawPaper,
+  PAGE_DRAW_REVISION,
+  setPageMarks,
+  type PaintedAyah,
+} from "@/book/pageTexture";
+import { BOOK_PAGES, MUSHAF_PAGES, type BookPage } from "@/book/samplePages";
 import { PAGE_H, PAGE_W } from "./geometry";
 import { useReader } from "@/state/reader";
+
+const PAGE_CANVAS = "pageCanvas";
+const BAKED_AYAH = "bakedAyah";
+
+function ayahKey(open: PaintedAyah | null): string {
+  return open ? `${open.surah}:${open.ayah}` : "";
+}
+
+/** The open ayah, when this face actually prints it. */
+function openOnPage(page: BookPage, verse: PaintedAyah | null): PaintedAyah | null {
+  if (!verse) return null;
+  const onPage = page.segments.some(
+    (seg) => seg.surah === verse.surah && verse.ayah >= seg.start && verse.ayah <= seg.end,
+  );
+  return onPage ? verse : null;
+}
+
+function pageFonts(): { family: string; latin: string } {
+  const root = getComputedStyle(document.documentElement);
+  const family = root.getPropertyValue("--font-mushaf").trim() || "serif";
+  const latin = root.getPropertyValue("--font-latin").trim() || "serif";
+  return { family, latin };
+}
 
 function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, anisotropy: number) {
   const c = document.createElement("canvas");
@@ -17,7 +47,29 @@ function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2
   t.colorSpace = THREE.NoColorSpace;
   t.anisotropy = anisotropy;
   t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.userData[PAGE_CANVAS] = c;
   return t;
+}
+
+/** Repaint one cached face so the open ayah uses deep gold, or the ink returns. */
+function redrawFace(
+  tex: THREE.Texture,
+  bookPage: number,
+  page: BookPage,
+  family: string,
+  latin: string,
+  verse: PaintedAyah | null,
+): boolean {
+  const canvas = tex.userData[PAGE_CANVAS] as HTMLCanvasElement | undefined;
+  const ctx = canvas?.getContext("2d");
+  if (!canvas || !ctx) return false;
+  const open = openOnPage(page, verse);
+  const key = ayahKey(open);
+  if (tex.userData[BAKED_AYAH] === key) return false;
+  setPageMarks(bookPage, drawBookPage(ctx, canvas.width, canvas.height, page, family, latin, open));
+  tex.userData[BAKED_AYAH] = key;
+  tex.needsUpdate = true;
+  return true;
 }
 
 /** Sized to the page as it appears on this screen, at device pixel ratio. */
@@ -52,6 +104,9 @@ export function usePageTextures(): PageTextures {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
   const position = useReader((s) => s.position);
+  const verse = useReader((s) => s.verse);
+  const verseRef = useRef(verse);
+  verseRef.current = verse;
   const anisotropy = gl.capabilities.getMaxAnisotropy();
   const size = useMemo(textureSize, []);
   const cache = useRef(new Map<number, THREE.Texture>());
@@ -66,16 +121,17 @@ export function usePageTextures(): PageTextures {
   useEffect(() => {
     let cancelled = false;
     let frame = 0;
-    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-mushaf").trim() || "serif";
-    const latin = getComputedStyle(document.documentElement).getPropertyValue("--font-latin").trim() || "serif";
+    const { family, latin } = pageFonts();
     const want = neededFaces(position);
 
     const paint = (n: number) => {
       const page = BOOK_PAGES[n - 1];
       if (!page) return;
+      const open = openOnPage(page, verseRef.current);
       const tex = canvasTexture(size[0], size[1], (ctx) => {
-        setPageMarks(n, drawBookPage(ctx, size[0], size[1], page, family, latin));
+        setPageMarks(n, drawBookPage(ctx, size[0], size[1], page, family, latin, open));
       }, anisotropy);
+      tex.userData[BAKED_AYAH] = ayahKey(open);
       cache.current.set(n, tex);
     };
 
@@ -123,6 +179,17 @@ export function usePageTextures(): PageTextures {
       cancelAnimationFrame(frame);
     };
   }, [position, size, anisotropy, invalidate]);
+
+  useEffect(() => {
+    const { family, latin } = pageFonts();
+    let dirty = false;
+    for (const [n, tex] of cache.current) {
+      const page = BOOK_PAGES[n - 1];
+      if (!page) continue;
+      if (redrawFace(tex, n, page, family, latin, verse)) dirty = true;
+    }
+    if (dirty) invalidate();
+  }, [verse, invalidate]);
 
   useEffect(
     () => () => {
