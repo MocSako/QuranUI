@@ -452,12 +452,8 @@ export function Reader() {
 
       {isOpen && <VerseCard />}
 
-      {isOpen && phone && focus != null && chromeUp && (
-        <div
-          className={styles.edgeTurns}
-          data-visible={chromeUp ? true : false}
-          aria-hidden={!chromeUp}
-        >
+      {isOpen && phone && focus != null && navLock !== "hidden" && (
+        <div className={styles.edgeTurns} data-visible={true}>
           <button
             type="button"
             className={`${styles.edgeTurn} ${styles.edgeNext}`}
