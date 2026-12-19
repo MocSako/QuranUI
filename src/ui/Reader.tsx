@@ -210,7 +210,6 @@ export function Reader() {
   const [phone, setPhone] = useState(false);
 
   const isOpen = coverState === "open";
-  const chromeUp = barVisible || indexOpen || sourcesOpen;
   const { title, segments } = spreadCopy(leaves, position);
   const canNext = canStep(leaves, position, 1);
   const canPrev = canStep(leaves, position, -1);
