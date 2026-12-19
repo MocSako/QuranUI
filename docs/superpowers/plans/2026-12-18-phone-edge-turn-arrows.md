@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** On a phone, while a page is zoomed, show tall left/right edge strips that turn the leaf and idle-fade with the existing chrome.
+**Goal:** On a phone, while a page is zoomed, show tall left/right edge strips that turn the leaf and stay tappable unless navigation is pin-hidden.
 
-**Architecture:** Two HTML buttons in `Reader` call the existing `requestTurn` path. They render only at the phone breakpoint when the book is open and a page is focused, and they share the thumb bar’s visible / faded / locked-hidden rules. CSS places soft full-height strips on the outer margins above the scene and below the verse card and thumb bar.
+**Architecture:** Two HTML buttons in `Reader` call the existing `requestTurn` path. They render at the phone breakpoint when the book is open, a page is focused, and `navLock !== "hidden"`—not when the thumb bar alone has idle-faded. CSS places non-interactive full-height gradients on the margins with ~44px mid-edge chevron chips (`pointer-events: auto`) so drag-turn and medallions keep working outside the chip.
 
 **Tech Stack:** Next.js 15, React 19, CSS modules, existing Zustand reader store (`requestTurn`, `focus`, `barVisible`, `navLock`).
 
@@ -12,7 +12,7 @@
 
 - Phone only: `max-width: 699px`, book open, page focused (zoomed).
 - Left strip = forward (`requestTurn(1)`). Right strip = back (`requestTurn(-1)`).
-- Idle-fade and pointer-events match the thumb bar; when chrome is hidden, strips do not receive taps.
+- Strips stay visible/tappable while focused even when the thumb bar has idle-faded; omit strips only when `navLock === "hidden"` (pin-hide), focus clears, or book closes.
 - Prev, Next, drag-turn, medallions, Index, and Sources stay as they are.
 - No new reader-store fields and no session writes.
 - Wide layout (700px+) gets no edge strips.
@@ -38,7 +38,7 @@ No new files. No store changes.
 
 **Interfaces:**
 - Consumes: `phone`, `isOpen`, `focus`, `barVisible`, `navLock`, `indexOpen`, `sourcesOpen`, `canNext`, `canPrev`, `requestTurn`
-- Produces: two buttons with classes `styles.edgeTurn` + `styles.edgeNext` / `styles.edgePrev`, visible when `isOpen && phone && focus != null && (barVisible || indexOpen || sourcesOpen) && navLock !== "hidden"` (when `navLock === "hidden"` and Index/Sources are closed, omit the strips entirely, matching pinned-hide)
+- Produces: two buttons with classes `styles.edgeTurn` + `styles.edgeNext` / `styles.edgePrev`, plus non-interactive backdrop divs for gradients; visible when `isOpen && phone && focus != null && navLock !== "hidden"` (not gated on `barVisible` / chromeUp)
 
 - [ ] **Step 1: Add the buttons in `Reader.tsx`**
 
@@ -85,14 +85,11 @@ Place them next to the other open-book chrome (near `VerseCard` / the bar), not 
 Notes:
 - Closing Sources on strip tap matches Prev / Next.
 - Do not call `closeVerse`; a turn already clears verse via `setTurning` in the store.
-- When `navLock === "hidden"` and Index/Sources are closed, do not render the strips (same as chrome pinned away). If Index or Sources is open while lock is hidden, today’s bar still shows via `data-visible` — keep strips in sync: render when `(barVisible || indexOpen || sourcesOpen)` and prefer omitting only when the reveal button is showing: `!(barVisible || indexOpen || sourcesOpen)` means chrome is fully gone; then omit strips. Simpler visibility condition:
+- Omit strips when `navLock === "hidden"`, when focus clears, or when the book closes—not when the thumb bar alone idle-fades.
 
 ```tsx
-const chromeUp = barVisible || indexOpen || sourcesOpen;
-// render when: isOpen && phone && focus != null && chromeUp
+// render when: isOpen && phone && focus != null && navLock !== "hidden"
 ```
-
-Pinned hide sets `barVisible` false and shows the reveal button; Index/Sources force the bar visible. That matches “strips return whenever the chrome becomes visible.”
 
 - [ ] **Step 2: Style the strips in `Reader.module.css`**
 

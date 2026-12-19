@@ -11,7 +11,7 @@ This applies only while the book is open, only at the existing phone breakpoint 
 In scope:
 
 - Tall left and right edge turn strips on the zoomed page.
-- Shared show / hide / idle-fade with the existing phone chrome.
+- Visible and tappable while a page stays focused, independent of thumb-bar idle fade (unless navigation is pin-hidden).
 - Using the same turn path as Prev and Next.
 
 Out of scope:
@@ -26,7 +26,7 @@ Out of scope:
 While a page is zoomed on a phone:
 
 - A soft strip along the left edge turns **forward** (next page). A soft strip along the right edge turns **back** (previous page). The book is right-bound, matching today’s keyboard and Prev / Next direction.
-- The strips idle-fade with the title and thumb chrome. When the chrome is hidden, the strips do not receive taps (same as the thumb bar). They return whenever the chrome becomes visible again — Show controls, opening Index or Sources, or any other path that already shows the bar.
+- While a page is zoomed, the strips stay visible and tappable even when the thumb bar has idle-faded. They are omitted only when navigation is pin-hidden (`navLock === "hidden"`), when focus clears, or when the book closes—not when the bar alone has faded.
 - Tapping a strip calls the existing turn request used by Prev / Next. The page stays zoomed.
 - At the first mushaf page, the right (back) strip is disabled. At the last page, the left (forward) strip is disabled. Same rules as Prev / Next.
 - Prev, Next, and drag-from-the-outer-edge toward the spine stay available as they are today.
@@ -36,8 +36,8 @@ While a page is zoomed on a phone:
 
 ## Look and layout
 
-- Each strip is about 36–44px wide, full height of the reading area above the thumb-bar offset (including the bottom safe area). A light gradient fades into the page; a chevron sits near the vertical middle.
-- Visual style matches existing phone controls: dark translucent surface, same fade timing as the bar.
+- Each margin shows a tall soft gradient (non-interactive) about 36–44px wide over the reading area above the thumb-bar offset. A ~44px chevron chip on the vertical middle of that band is the tap target so outer-edge drag-turn and medallions still receive pointer events outside the chip.
+- Visual style matches existing phone controls: dark translucent chip and gradient, chevron readable on cream page paper.
 - Stacking: above the WebGL page, below the verse meaning card and the thumb bar, so those always receive taps first.
 - No text label on the control. Accessible names are “Next page” and “Previous page”.
 - Strips are not shown when the chrome is pinned hidden, when no page is focused, or outside the phone breakpoint.
@@ -46,12 +46,12 @@ While a page is zoomed on a phone:
 
 - HTML controls in the reader chrome beside the existing thumb bar and verse card, not hit targets inside the 3D scene.
 - Wire both buttons to the existing `requestTurn` path.
-- Visibility: book open, phone breakpoint, focus set, and chrome visible (shared with `barVisible` / Show controls).
+- Visibility: book open, phone breakpoint, focus set, and `navLock !== "hidden"` (not tied to thumb-bar `barVisible`).
 - No new store fields. No session write.
 
 ## Verification
 
-- At ~390px wide with the book open: zoom a page; left and right strips appear with the chrome; they fade with the bar; Show controls or a chrome-revealing tap brings them back.
+- At ~390px wide with the book open: zoom a page; left and right strips appear and stay tappable after the thumb bar idle-fades; pin-hide removes them; clearing focus removes them.
 - Left strip advances one page and stays zoomed; right strip goes back one page and stays zoomed.
 - On page 1 the right strip is disabled; on page 604 the left strip is disabled.
 - A medallion tap still opens the correct meaning; a middle miss still unzooms.
