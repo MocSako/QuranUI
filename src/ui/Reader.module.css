@@ -714,48 +714,75 @@
     display: contents;
   }
 
-  .edgeTurn {
+  .edgeTurnBackdrop {
     position: absolute;
     top: env(safe-area-inset-top);
     bottom: var(--thumb-offset);
     width: 40px;
     z-index: 6;
+    pointer-events: none;
+  }
+
+  .edgeNextBackdrop {
+    left: 0;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgePrevBackdrop {
+    right: 0;
+    background: linear-gradient(270deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgeTurn {
+    position: absolute;
+    top: calc(
+      env(safe-area-inset-top) +
+        (100% - env(safe-area-inset-top) - var(--thumb-offset) - var(--hit)) / 2
+    );
+    height: var(--hit);
+    z-index: 7;
+    width: var(--hit);
+    height: var(--hit);
     margin: 0;
     padding: 0;
     border: 0;
+    border-radius: 10px;
     color: #f2efe8;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: rgba(0, 0, 0, 0.42);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  .edgeTurnGlyph {
     font-size: 28px;
     line-height: 1;
-    transition: opacity var(--fade) var(--ease-out);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
   }
 
   .edgeNext {
     left: 0;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent);
   }
 
   .edgePrev {
     right: 0;
-    background: linear-gradient(270deg, rgba(0, 0, 0, 0.35), transparent);
+  }
+
+  .edgeTurn:focus-visible {
+    outline: 2px solid #e6c77a;
+    outline-offset: 3px;
   }
 
   .edgeTurn:disabled {
     opacity: 0.25;
     cursor: default;
   }
-
-  .edgeTurns[data-visible="false"] .edgeTurn {
-    opacity: 0;
-    pointer-events: none;
-  }
 }
 
 @media (max-width: 699px) and (pointer: coarse) {
-  .edgeTurn {
+  .edgeTurnBackdrop {
     width: var(--hit);
   }
 }

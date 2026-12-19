@@ -452,7 +452,11 @@ export function Reader() {
       {isOpen && <VerseCard />}
 
       {isOpen && phone && focus != null && navLock !== "hidden" && (
-        <div className={styles.edgeTurns} data-visible={true}>
+        <div className={styles.edgeTurns}>
+          <div
+            className={`${styles.edgeTurnBackdrop} ${styles.edgeNextBackdrop}`}
+            aria-hidden="true"
+          />
           <button
             type="button"
             className={`${styles.edgeTurn} ${styles.edgeNext}`}
@@ -463,8 +467,14 @@ export function Reader() {
               requestTurn(1);
             }}
           >
-            <span aria-hidden="true">‹</span>
+            <span className={styles.edgeTurnGlyph} aria-hidden="true">
+              ‹
+            </span>
           </button>
+          <div
+            className={`${styles.edgeTurnBackdrop} ${styles.edgePrevBackdrop}`}
+            aria-hidden="true"
+          />
           <button
             type="button"
             className={`${styles.edgeTurn} ${styles.edgePrev}`}
@@ -475,7 +485,9 @@ export function Reader() {
               requestTurn(-1);
             }}
           >
-            <span aria-hidden="true">›</span>
+            <span className={styles.edgeTurnGlyph} aria-hidden="true">
+              ›
+            </span>
           </button>
         </div>
       )}
