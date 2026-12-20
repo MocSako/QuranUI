@@ -37,7 +37,7 @@ function seatedPose(aspect: number): Pose {
   const target = new THREE.Vector3(0, portrait ? 0.8 : 0.62, 0);
   const width = portrait ? 2 : 2.35;
   const height = portrait ? 1.96 : 2.05;
-  return lookFrom(target, THREE.MathUtils.degToRad(24), THREE.MathUtils.degToRad(10), fitDistance(width, height, aspect));
+  return lookFrom(target, THREE.MathUtils.degToRad(24), 0, fitDistance(width, height, aspect));
 }
 
 /** Framed on the closed front cover so the title reads clearly on phones and desktops. */
@@ -124,7 +124,8 @@ export function CameraRig() {
     const fine = window.matchMedia("(pointer: fine)");
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !fine.matches) return;
-      if (useReader.getState().reducedMotion) return;
+      const state = useReader.getState();
+      if (state.coverState !== "open" || state.reducedMotion) return;
       const rect = gl.domElement.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
       parallax.current.tx = ((e.clientX - rect.left) / rect.width) * 2 - 1;

@@ -14,6 +14,7 @@ import {
   type PageSegment,
 } from "@/book/samplePages";
 import { useReader } from "@/state/reader";
+import type { TurnSide } from "@/turn/turn";
 import { Index } from "./Index";
 import styles from "./Reader.module.css";
 
@@ -25,10 +26,11 @@ const READ_HINT_KEY = "rehal:read-hint";
 const WELCOME_KEY = "rehal:welcome-seen";
 
 const HOW_TO_READ = [
-  "Open the Quran from the closed book.",
-  "Tap a page to read it.",
-  "On an open page, tap a verse marker for the meaning.",
-  "Drag from the outer edge in toward the spine to turn.",
+  "Press Open Quran.",
+  "Tap a page to bring it close.",
+  "Tap a verse marker for the meaning.",
+  "Drag from the outer edge toward the spine to turn, or use Previous and Next.",
+  "Tap the page again to see both pages.",
   "Use Index to go to a surah, juz, or page.",
 ] as const;
 
@@ -45,6 +47,39 @@ function writeWelcomeSeen(): void {
     window.localStorage.setItem(WELCOME_KEY, "seen");
   } catch {
     // Unavailable storage must not block reading.
+  }
+}
+
+function readHintSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(READ_HINT_KEY) === "seen";
+  } catch {
+    return false;
+  }
+}
+
+function writeHintSeen(): void {
+  try {
+    window.sessionStorage.setItem(READ_HINT_KEY, "seen");
+  } catch {
+    // Unavailable storage must not block reading.
+  }
+}
+
+function trapTab(root: HTMLElement, event: KeyboardEvent): void {
+  if (event.key !== "Tab") return;
+  const items = [...root.querySelectorAll<HTMLElement>("button, a[href]")].filter(
+    (el) => !el.hasAttribute("disabled"),
+  );
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
   }
 }
 
@@ -158,22 +193,7 @@ function SourcesSheet({
     closeRef.current?.focus();
     const sheet = sheetRef.current;
     if (!sheet) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
-      const items = [...sheet.querySelectorAll<HTMLElement>("button, a[href]")].filter(
-        (el) => !el.hasAttribute("disabled"),
-      );
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
+    const onKey = (e: KeyboardEvent) => trapTab(sheet, e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [closeRef]);
@@ -201,38 +221,18 @@ function SourcesSheet({
   );
 }
 
-function WelcomeDialog({
-  onClose,
-  continueRef,
-}: {
-  onClose: () => void;
-  continueRef: RefObject<HTMLButtonElement | null>;
-}) {
+function WelcomeDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     continueRef.current?.focus();
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
-      const items = [...dialog.querySelectorAll<HTMLElement>("button, a[href]")].filter(
-        (el) => !el.hasAttribute("disabled"),
-      );
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
+    const onKey = (e: KeyboardEvent) => trapTab(dialog, e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [continueRef]);
+  }, []);
 
   return (
     <>
@@ -251,7 +251,8 @@ function WelcomeDialog({
         <p className={styles.welcomeGreetingLatin}>Assalamu alaikum</p>
         <p className={styles.welcomeIntro}>
           I'm Moctar. I made this so you can read the Quran with the feeling of sitting with the book itself: the
-          closed cover, the pages that turn, the quiet of being with a mushaf. The aim is that presence, and the
+          closed cover, the pages that turn, the quiet of being with a mushaf. It is also meant to carry the feeling
+          of being in the presence of Makkah, the holiest land in the world. The aim is that presence, and the
           intention that comes with it.
         </p>
         <p className={styles.welcomeHowLabel}>How to read</p>
@@ -261,13 +262,17 @@ function WelcomeDialog({
           ))}
         </ul>
         <p className={styles.welcomeDua}>
-          May Allah bless your journey in learning the Quran. JazakAllahu Khairan.
+          May Allah bless your journey in learning the Quran. Jazakallah khairan (
+          <span className={styles.welcomeDuaArabic} lang="ar">
+            جَزَاكَ ٱللَّٰهُ خَيْرًا
+          </span>
+          )
         </p>
         <div className={styles.welcomeActions}>
-          <button type="button" className={styles.welcomeClose} onClick={onClose}>
+          <button type="button" className={styles.secondary} onClick={onClose}>
             Close
           </button>
-          <button ref={continueRef} type="button" className={styles.welcomeContinue} onClick={onClose}>
+          <button ref={continueRef} type="button" className={styles.openButton} onClick={onClose}>
             Continue
           </button>
         </div>
@@ -305,7 +310,6 @@ export function Reader() {
   const sourcesButtonRef = useRef<HTMLButtonElement>(null);
   const sourcesCloseRef = useRef<HTMLButtonElement>(null);
   const aboutButtonRef = useRef<HTMLButtonElement>(null);
-  const welcomeContinueRef = useRef<HTMLButtonElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const returnSourcesFocus = useRef(false);
   const returnWelcomeFocus = useRef<"open" | "about" | null>(null);
@@ -321,6 +325,8 @@ export function Reader() {
   const isOpen = coverState === "open";
   const firstVisit = sessionChecked && !welcomeSeen && coverState === "closed";
   const welcomeOpen = firstVisit || aboutOpen;
+  const welcomeRestore = firstVisit ? "open" : "about";
+  const controlsShown = barVisible || indexOpen || sourcesOpen || aboutOpen;
   const { title, segments } = spreadCopy(leaves, position);
   const canNext = canStep(leaves, position, 1);
   const canPrev = canStep(leaves, position, -1);
@@ -344,31 +350,20 @@ export function Reader() {
   }, [phone]);
 
   useEffect(() => {
-    const markSeen = () => {
-      try {
-        window.sessionStorage.setItem(READ_HINT_KEY, "seen");
-      } catch {
-        // Unavailable storage must not block reading.
-      }
-    };
     if (!phone || !isOpen) {
       setReadHint(false);
       return;
     }
     if (focus != null) {
       setReadHint(false);
-      markSeen();
+      writeHintSeen();
       return;
     }
-    try {
-      if (window.sessionStorage.getItem(READ_HINT_KEY) === "seen") return;
-    } catch {
-      // Unavailable storage should not hide the hint.
-    }
+    if (readHintSeen()) return;
     setReadHint(true);
     const id = window.setTimeout(() => {
       setReadHint(false);
-      markSeen();
+      writeHintSeen();
     }, READ_HINT_MS);
     return () => window.clearTimeout(id);
   }, [phone, isOpen, focus]);
@@ -408,6 +403,19 @@ export function Reader() {
     setAboutOpen(true);
   }
 
+  function openSources() {
+    setAboutOpen(false);
+    setIndexOpen(false);
+    useReader.getState().closeVerse();
+    setSourcesOpen(true);
+  }
+
+  function turnPage(side: TurnSide) {
+    setSourcesOpen(false);
+    setAboutOpen(false);
+    requestTurn(side);
+  }
+
   useEffect(() => {
     if (prevCoverRef.current !== "open" && coverState === "open") {
       mainRef.current?.focus({ preventScroll: true });
@@ -426,13 +434,13 @@ export function Reader() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (e.key === "Escape" && welcomeOpen) {
+        closeWelcome(welcomeRestore);
+        e.preventDefault();
+        return;
+      }
+      if (!isOpen) return;
       if (e.key === "Escape") {
-        if (welcomeOpen) {
-          closeWelcome(firstVisit ? "open" : "about");
-          e.preventDefault();
-          return;
-        }
-        if (!isOpen) return;
         if (sourcesOpen) {
           returnSourcesFocus.current = true;
           setSourcesOpen(false);
@@ -442,7 +450,6 @@ export function Reader() {
         e.preventDefault();
         return;
       }
-      if (!isOpen) return;
       if (!typing && (e.key === "/" || e.key === "g" || e.key === "G")) {
         setSourcesOpen(false);
         setAboutOpen(false);
@@ -451,7 +458,7 @@ export function Reader() {
         e.preventDefault();
         return;
       }
-      if (indexOpen || sourcesOpen || aboutOpen || typing) return;
+      if (indexOpen || sourcesOpen || welcomeOpen || typing) return;
       // A right-bound book: the next page lies to the left.
       if (e.key === "ArrowLeft" || e.key === "PageDown") requestTurn(1);
       else if (e.key === "ArrowRight" || e.key === "PageUp") requestTurn(-1);
@@ -460,7 +467,7 @@ export function Reader() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, requestTurn, indexOpen, sourcesOpen, aboutOpen, welcomeOpen, firstVisit]);
+  }, [isOpen, requestTurn, indexOpen, sourcesOpen, welcomeOpen, welcomeRestore]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -512,7 +519,7 @@ export function Reader() {
         )}
       </div>
 
-      {isOpen && !(barVisible || indexOpen || sourcesOpen || aboutOpen) && (
+      {isOpen && !controlsShown && (
         <button
           type="button"
           className={styles.reveal}
@@ -538,7 +545,7 @@ export function Reader() {
           ref={barRef}
           id="reader-bar"
           className={styles.bar}
-          data-visible={barVisible || indexOpen || sourcesOpen || aboutOpen}
+          data-visible={controlsShown}
           data-locked={navLock === "hidden" && !indexOpen ? true : undefined}
           onFocus={() => useReader.getState().showBar()}
         >
@@ -584,11 +591,7 @@ export function Reader() {
                 type="button"
                 className={`${styles.secondary} ${styles.prevControl}`}
                 aria-label="Previous page"
-                onClick={() => {
-                  setSourcesOpen(false);
-                  setAboutOpen(false);
-                  requestTurn(-1);
-                }}
+                onClick={() => turnPage(-1)}
                 disabled={!canPrev}
               >
                 <span className={styles.controlWide} aria-hidden="true">Previous page</span>
@@ -598,11 +601,7 @@ export function Reader() {
                 type="button"
                 className={`${styles.primary} ${styles.nextControl}`}
                 aria-label="Next page"
-                onClick={() => {
-                  setSourcesOpen(false);
-                  setAboutOpen(false);
-                  requestTurn(1);
-                }}
+                onClick={() => turnPage(1)}
                 disabled={!canNext}
               >
                 <span className={styles.controlWide} aria-hidden="true">Next page</span>
@@ -617,13 +616,8 @@ export function Reader() {
                   aria-expanded={sourcesOpen}
                   aria-controls="reader-sources"
                   onClick={() => {
-                    setAboutOpen(false);
                     if (sourcesOpen) closeSources(true);
-                    else {
-                      setIndexOpen(false);
-                      useReader.getState().closeVerse();
-                      setSourcesOpen(true);
-                    }
+                    else openSources();
                   }}
                 >
                   i
@@ -632,9 +626,7 @@ export function Reader() {
               <button
                 ref={aboutButtonRef}
                 type="button"
-                className={phone ? `${styles.secondary} ${styles.aboutControl}` : styles.secondary}
-                aria-label={phone ? "About" : undefined}
-                aria-pressed={aboutOpen}
+                className={`${styles.secondary} ${styles.aboutControl}`}
                 aria-expanded={aboutOpen}
                 aria-controls="reader-welcome"
                 onClick={() => {
@@ -662,11 +654,7 @@ export function Reader() {
             className={`${styles.edgeTurn} ${styles.edgeNext}`}
             aria-label="Next page"
             disabled={!canNext}
-            onClick={() => {
-              setSourcesOpen(false);
-              setAboutOpen(false);
-              requestTurn(1);
-            }}
+            onClick={() => turnPage(1)}
           >
             <span className={styles.edgeTurnGlyph} aria-hidden="true">
               ‹
@@ -681,11 +669,7 @@ export function Reader() {
             className={`${styles.edgeTurn} ${styles.edgePrev}`}
             aria-label="Previous page"
             disabled={!canPrev}
-            onClick={() => {
-              setSourcesOpen(false);
-              setAboutOpen(false);
-              requestTurn(-1);
-            }}
+            onClick={() => turnPage(-1)}
           >
             <span className={styles.edgeTurnGlyph} aria-hidden="true">
               ›
@@ -706,12 +690,7 @@ export function Reader() {
         <SourcesSheet onClose={() => closeSources(true)} closeRef={sourcesCloseRef} />
       )}
 
-      {welcomeOpen && (
-        <WelcomeDialog
-          onClose={() => closeWelcome(firstVisit ? "open" : "about")}
-          continueRef={welcomeContinueRef}
-        />
-      )}
+      {welcomeOpen && <WelcomeDialog onClose={() => closeWelcome(welcomeRestore)} />}
 
       {isOpen && segments.length > 0 && (
         <section className={styles.text} aria-live="polite">
