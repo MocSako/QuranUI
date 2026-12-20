@@ -31,12 +31,12 @@ function lookFrom(target: THREE.Vector3, elevation: number, azimuth: number, dis
   return { position: target.clone().addScaledVector(dir, distance), target, up: new THREE.Vector3(0, 1, 0) };
 }
 
-/** Sitting on the floor in front of the rehal, stand and book both in view. */
+/** Sitting on the floor in front of the rehal. Portrait frames closer on the open spread. */
 function seatedPose(aspect: number): Pose {
   const portrait = aspect < 0.9;
-  const target = new THREE.Vector3(0, portrait ? 0.78 : 0.62, 0);
-  const width = portrait ? 2.05 : 2.35;
-  const height = portrait ? 2.15 : 2.05;
+  const target = new THREE.Vector3(0, portrait ? 0.8 : 0.62, 0);
+  const width = portrait ? 2 : 2.35;
+  const height = portrait ? 1.96 : 2.05;
   return lookFrom(target, THREE.MathUtils.degToRad(24), THREE.MathUtils.degToRad(10), fitDistance(width, height, aspect));
 }
 

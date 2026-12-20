@@ -590,6 +590,187 @@
   font-weight: 600;
 }
 
+.welcomeBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  background: rgba(8, 7, 6, 0.38);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.reader[data-welcome][data-open] .bar,
+.reader[data-welcome][data-open] .foot {
+  z-index: 14;
+}
+
+.welcome {
+  position: absolute;
+  z-index: 13;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(calc(100% - 2 * var(--gutter)), 440px);
+  max-height: min(86vh, 720px);
+  overflow: auto;
+  padding: 32px 28px 24px;
+  background:
+    linear-gradient(180deg, rgba(62, 38, 22, 0.72), transparent 96px),
+    rgba(16, 13, 11, 0.96);
+  color: #f3e6c8;
+  border: 1px solid rgba(214, 176, 92, 0.38);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  animation: welcomeIn 280ms var(--ease-out) both;
+}
+
+.welcomeGreeting {
+  margin: 0;
+  font-family: var(--font-mushaf), serif;
+  font-size: 40px;
+  line-height: 1.25;
+  color: #e6c77a;
+  text-align: center;
+}
+
+.welcomeGreetingLatin {
+  margin: 6px 0 0;
+  font-family: var(--font-latin), "Gentium Book Plus", serif;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #f3e6c8;
+}
+
+.welcomeIntro,
+.welcomeHow,
+.welcomeDua {
+  font-family: var(--font-latin), "Gentium Book Plus", serif;
+}
+
+.welcomeIntro {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(214, 176, 92, 0.35);
+  font-size: 17px;
+  line-height: 1.55;
+  color: #efe4cc;
+}
+
+.welcomeHowLabel {
+  margin: 20px 0 8px;
+  font-size: var(--size-small);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c4a46a;
+}
+
+.welcomeHow {
+  margin: 0;
+  padding: 0 0 0 1.15em;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #d8cbb3;
+}
+
+.welcomeHow li + li {
+  margin-top: 6px;
+}
+
+.welcomeDua {
+  margin: 20px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #e6c77a;
+}
+
+.welcomeActions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.welcomeClose {
+  height: var(--control-height);
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: #d8cbb3;
+  font-size: var(--size-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.welcomeClose:hover {
+  color: #f3e6c8;
+}
+
+.welcomeContinue {
+  height: var(--control-height);
+  padding: 0 22px;
+  border: 1px solid rgba(214, 176, 92, 0.55);
+  border-radius: 999px;
+  background: rgba(42, 21, 17, 0.88);
+  color: #f3e6c8;
+  font-size: var(--size-body);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.welcomeContinue:hover {
+  background: rgba(58, 30, 24, 0.94);
+  border-color: rgba(230, 199, 122, 0.85);
+}
+
+.welcomeContinue:active {
+  transform: scale(0.97);
+}
+
+.welcomeContinue:focus-visible,
+.welcomeClose:focus-visible {
+  outline: 2px solid #e6c77a;
+  outline-offset: 3px;
+}
+
+@keyframes welcomeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 10px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@keyframes welcomeInCompact {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome {
+    animation: none;
+  }
+
+  .welcomeContinue:active {
+    transform: none;
+  }
+}
+
 @media (pointer: coarse) {
   .primary,
   .secondary {
@@ -599,7 +780,7 @@
 
 @media (max-width: 699px) {
   .reader {
-    --thumb-offset: calc(8px + var(--control-height) + 10px + env(safe-area-inset-bottom));
+    --thumb-offset: calc(8px + var(--hit) + 10px + env(safe-area-inset-bottom));
   }
 
   .reader[data-open] {
@@ -640,6 +821,25 @@
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
   }
 
+  .readHint {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    z-index: 6;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(14, 13, 12, 0.72);
+    color: var(--text);
+    font-size: var(--size-small);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  }
+
   .reader[data-index] .title {
     display: none;
   }
@@ -647,7 +847,7 @@
   .turns {
     pointer-events: auto;
     flex-wrap: nowrap;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 6px;
     padding: 8px var(--gutter) calc(10px + env(safe-area-inset-bottom));
     background: var(--ground);
@@ -662,6 +862,17 @@
   .turns .secondary {
     padding: 0 10px;
     min-width: 44px;
+  }
+
+  .indexControl,
+  .prevControl,
+  .nextControl {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 52px;
+    max-width: 76px;
+    height: 44px;
+    padding: 0;
   }
 
   .controlWide {
@@ -682,16 +893,46 @@
     order: 2;
   }
 
-  .sourcesControl {
-    order: 3;
+  .sourcesControl,
+  .aboutControl,
+  .hideControl {
     width: 44px;
+    min-width: 44px;
+    height: 44px;
     padding: 0;
   }
 
-  .hideControl {
+  .sourcesControl {
+    order: 3;
+  }
+
+  .aboutControl {
     order: 4;
-    width: 44px;
-    padding: 0;
+    font-size: 11px;
+    letter-spacing: 0.01em;
+  }
+
+  .hideControl {
+    order: 5;
+  }
+
+  .welcome {
+    top: auto;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: calc(100% - 2 * var(--gutter));
+    max-height: calc(100% - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 24px 20px 18px;
+    animation-name: welcomeInCompact;
+  }
+
+  .welcomeGreeting {
+    font-size: 34px;
+  }
+
+  .reader[data-open] .welcome {
+    bottom: calc(var(--thumb-offset) + 8px);
+    max-height: calc(100% - var(--thumb-offset) - 24px - env(safe-area-inset-top));
   }
 
   .index {
@@ -700,8 +941,13 @@
 }
 
 @media (max-width: 699px) and (pointer: coarse) {
-  .reader {
-    --thumb-offset: calc(8px + var(--hit) + 10px + env(safe-area-inset-bottom));
+  .indexControl,
+  .prevControl,
+  .nextControl,
+  .sourcesControl,
+  .aboutControl,
+  .hideControl {
+    height: var(--hit);
   }
 }
 

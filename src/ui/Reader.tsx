@@ -20,6 +20,33 @@ import styles from "./Reader.module.css";
 const BookScene = dynamic(() => import("@/scene/BookScene"), { ssr: false });
 
 const BAR_IDLE_MS = 4000;
+const READ_HINT_MS = 5000;
+const READ_HINT_KEY = "rehal:read-hint";
+const WELCOME_KEY = "rehal:welcome-seen";
+
+const HOW_TO_READ = [
+  "Open the Quran from the closed book.",
+  "Tap a page to read it.",
+  "On an open page, tap a verse marker for the meaning.",
+  "Drag from the outer edge in toward the spine to turn.",
+  "Use Index to go to a surah, juz, or page.",
+] as const;
+
+function readWelcomeSeen(): boolean {
+  try {
+    return window.localStorage.getItem(WELCOME_KEY) === "seen";
+  } catch {
+    return false;
+  }
+}
+
+function writeWelcomeSeen(): void {
+  try {
+    window.localStorage.setItem(WELCOME_KEY, "seen");
+  } catch {
+    // Unavailable storage must not block reading.
+  }
+}
 
 interface SpreadCopy {
   title: string;
@@ -174,6 +201,81 @@ function SourcesSheet({
   );
 }
 
+function WelcomeDialog({
+  onClose,
+  continueRef,
+}: {
+  onClose: () => void;
+  continueRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    continueRef.current?.focus();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = [...dialog.querySelectorAll<HTMLElement>("button, a[href]")].filter(
+        (el) => !el.hasAttribute("disabled"),
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [continueRef]);
+
+  return (
+    <>
+      <div className={styles.welcomeBackdrop} onClick={onClose} />
+      <div
+        ref={dialogRef}
+        id="reader-welcome"
+        className={styles.welcome}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="welcome-greeting"
+      >
+        <p id="welcome-greeting" className={styles.welcomeGreeting} lang="ar" dir="rtl">
+          السلام عليكم
+        </p>
+        <p className={styles.welcomeGreetingLatin}>Assalamu alaikum</p>
+        <p className={styles.welcomeIntro}>
+          I'm Moctar. I made this so you can read the Quran with the feeling of sitting with the book itself: the
+          closed cover, the pages that turn, the quiet of being with a mushaf. The aim is that presence, and the
+          intention that comes with it.
+        </p>
+        <p className={styles.welcomeHowLabel}>How to read</p>
+        <ul className={styles.welcomeHow}>
+          {HOW_TO_READ.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className={styles.welcomeDua}>
+          May Allah bless your journey in learning the Quran. JazakAllahu Khairan.
+        </p>
+        <div className={styles.welcomeActions}>
+          <button type="button" className={styles.welcomeClose} onClick={onClose}>
+            Close
+          </button>
+          <button ref={continueRef} type="button" className={styles.welcomeContinue} onClick={onClose}>
+            Continue
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function Mark() {
   return (
     <svg className={styles.mark} viewBox="0 0 24 24" aria-hidden="true">
@@ -202,20 +304,30 @@ export function Reader() {
   const barRef = useRef<HTMLElement>(null);
   const sourcesButtonRef = useRef<HTMLButtonElement>(null);
   const sourcesCloseRef = useRef<HTMLButtonElement>(null);
+  const aboutButtonRef = useRef<HTMLButtonElement>(null);
+  const welcomeContinueRef = useRef<HTMLButtonElement>(null);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
   const returnSourcesFocus = useRef(false);
+  const returnWelcomeFocus = useRef<"open" | "about" | null>(null);
   const prevCoverRef = useRef(coverState);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [indexOpen, setIndexOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [welcomeSeen, setWelcomeSeen] = useState(true);
   const [phone, setPhone] = useState(false);
+  const [readHint, setReadHint] = useState(false);
 
   const isOpen = coverState === "open";
+  const firstVisit = sessionChecked && !welcomeSeen && coverState === "closed";
+  const welcomeOpen = firstVisit || aboutOpen;
   const { title, segments } = spreadCopy(leaves, position);
   const canNext = canStep(leaves, position, 1);
   const canPrev = canStep(leaves, position, -1);
 
   useLayoutEffect(() => {
     useReader.getState().restoreSession();
+    setWelcomeSeen(readWelcomeSeen());
     setSessionChecked(true);
   }, []);
 
@@ -232,15 +344,68 @@ export function Reader() {
   }, [phone]);
 
   useEffect(() => {
+    const markSeen = () => {
+      try {
+        window.sessionStorage.setItem(READ_HINT_KEY, "seen");
+      } catch {
+        // Unavailable storage must not block reading.
+      }
+    };
+    if (!phone || !isOpen) {
+      setReadHint(false);
+      return;
+    }
+    if (focus != null) {
+      setReadHint(false);
+      markSeen();
+      return;
+    }
+    try {
+      if (window.sessionStorage.getItem(READ_HINT_KEY) === "seen") return;
+    } catch {
+      // Unavailable storage should not hide the hint.
+    }
+    setReadHint(true);
+    const id = window.setTimeout(() => {
+      setReadHint(false);
+      markSeen();
+    }, READ_HINT_MS);
+    return () => window.clearTimeout(id);
+  }, [phone, isOpen, focus]);
+
+  useEffect(() => {
     if (sourcesOpen) return;
     if (!returnSourcesFocus.current) return;
     returnSourcesFocus.current = false;
     sourcesButtonRef.current?.focus();
   }, [sourcesOpen]);
 
+  useEffect(() => {
+    if (welcomeOpen) return;
+    const restore = returnWelcomeFocus.current;
+    if (!restore) return;
+    returnWelcomeFocus.current = null;
+    if (restore === "open") openButtonRef.current?.focus();
+    else aboutButtonRef.current?.focus();
+  }, [welcomeOpen]);
+
   function closeSources(restoreFocus: boolean) {
     returnSourcesFocus.current = restoreFocus;
     setSourcesOpen(false);
+  }
+
+  function closeWelcome(restore: "open" | "about") {
+    writeWelcomeSeen();
+    setWelcomeSeen(true);
+    returnWelcomeFocus.current = restore;
+    setAboutOpen(false);
+  }
+
+  function openAbout() {
+    setSourcesOpen(false);
+    setIndexOpen(false);
+    useReader.getState().closeVerse();
+    setAboutOpen(true);
   }
 
   useEffect(() => {
@@ -259,27 +424,34 @@ export function Reader() {
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-        if (e.key === "Escape") {
-          if (sourcesOpen) {
-            returnSourcesFocus.current = true;
-            setSourcesOpen(false);
-          } else if (indexOpen) setIndexOpen(false);
-          else if (useReader.getState().verse) useReader.getState().closeVerse();
-          else useReader.getState().clearFocus();
+      if (e.key === "Escape") {
+        if (welcomeOpen) {
+          closeWelcome(firstVisit ? "open" : "about");
           e.preventDefault();
           return;
         }
-        if (!typing && (e.key === "/" || e.key === "g" || e.key === "G")) {
+        if (!isOpen) return;
+        if (sourcesOpen) {
+          returnSourcesFocus.current = true;
           setSourcesOpen(false);
-          setIndexOpen(true);
-          useReader.getState().closeVerse();
-          e.preventDefault();
-          return;
-        }
-      if (indexOpen || sourcesOpen || typing) return;
+        } else if (indexOpen) setIndexOpen(false);
+        else if (useReader.getState().verse) useReader.getState().closeVerse();
+        else useReader.getState().clearFocus();
+        e.preventDefault();
+        return;
+      }
+      if (!isOpen) return;
+      if (!typing && (e.key === "/" || e.key === "g" || e.key === "G")) {
+        setSourcesOpen(false);
+        setAboutOpen(false);
+        setIndexOpen(true);
+        useReader.getState().closeVerse();
+        e.preventDefault();
+        return;
+      }
+      if (indexOpen || sourcesOpen || aboutOpen || typing) return;
       // A right-bound book: the next page lies to the left.
       if (e.key === "ArrowLeft" || e.key === "PageDown") requestTurn(1);
       else if (e.key === "ArrowRight" || e.key === "PageUp") requestTurn(-1);
@@ -288,7 +460,7 @@ export function Reader() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, requestTurn, indexOpen, sourcesOpen]);
+  }, [isOpen, requestTurn, indexOpen, sourcesOpen, aboutOpen, welcomeOpen, firstVisit]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -301,13 +473,13 @@ export function Reader() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || navLock !== "auto" || !barVisible || indexOpen || sourcesOpen) return;
+    if (!isOpen || navLock !== "auto" || !barVisible || indexOpen || sourcesOpen || aboutOpen) return;
     const id = window.setTimeout(() => {
       if (barRef.current?.matches(":hover, :focus-within")) return;
       useReader.getState().hideBar();
     }, BAR_IDLE_MS);
     return () => window.clearTimeout(id);
-  }, [isOpen, navLock, barVisible, position, focus, indexOpen, sourcesOpen]);
+  }, [isOpen, navLock, barVisible, position, focus, indexOpen, sourcesOpen, aboutOpen]);
 
   return (
     <main
@@ -316,6 +488,7 @@ export function Reader() {
       className={styles.reader}
       data-open={isOpen || undefined}
       data-index={indexOpen || undefined}
+      data-welcome={welcomeOpen || undefined}
     >
       <div className={styles.stage}>
         {sessionChecked && (
@@ -327,16 +500,19 @@ export function Reader() {
             }
           />
         )}
-        {sessionChecked && coverState === "closed" && (
+        {sessionChecked && coverState === "closed" && !welcomeOpen && (
           <div className={styles.coverAction}>
-            <button type="button" className={styles.openButton} onClick={openBook}>
+            <button ref={openButtonRef} type="button" className={styles.openButton} onClick={openBook}>
               Open Quran
             </button>
           </div>
         )}
+        {isOpen && phone && readHint && focus == null && (
+          <p className={styles.readHint}>Tap a page to read it.</p>
+        )}
       </div>
 
-      {isOpen && !(barVisible || indexOpen || sourcesOpen) && (
+      {isOpen && !(barVisible || indexOpen || sourcesOpen || aboutOpen) && (
         <button
           type="button"
           className={styles.reveal}
@@ -362,7 +538,7 @@ export function Reader() {
           ref={barRef}
           id="reader-bar"
           className={styles.bar}
-          data-visible={barVisible || indexOpen || sourcesOpen}
+          data-visible={barVisible || indexOpen || sourcesOpen || aboutOpen}
           data-locked={navLock === "hidden" && !indexOpen ? true : undefined}
           onFocus={() => useReader.getState().showBar()}
         >
@@ -375,10 +551,11 @@ export function Reader() {
             <nav className={styles.turns} aria-label="Turn the page">
               <button
                 type="button"
-                className={styles.secondary}
+                className={`${styles.secondary} ${styles.indexControl}`}
                 aria-pressed={indexOpen}
                 onClick={() => {
                   setSourcesOpen(false);
+                  setAboutOpen(false);
                   setIndexOpen((on) => !on);
                   useReader.getState().closeVerse();
                 }}
@@ -394,6 +571,7 @@ export function Reader() {
                 onClick={(e) => {
                   e.currentTarget.blur();
                   setSourcesOpen(false);
+                  setAboutOpen(false);
                   useReader.getState().setNavLock("hidden");
                 }}
               >
@@ -408,6 +586,7 @@ export function Reader() {
                 aria-label="Previous page"
                 onClick={() => {
                   setSourcesOpen(false);
+                  setAboutOpen(false);
                   requestTurn(-1);
                 }}
                 disabled={!canPrev}
@@ -421,6 +600,7 @@ export function Reader() {
                 aria-label="Next page"
                 onClick={() => {
                   setSourcesOpen(false);
+                  setAboutOpen(false);
                   requestTurn(1);
                 }}
                 disabled={!canNext}
@@ -437,13 +617,33 @@ export function Reader() {
                   aria-expanded={sourcesOpen}
                   aria-controls="reader-sources"
                   onClick={() => {
+                    setAboutOpen(false);
                     if (sourcesOpen) closeSources(true);
-                    else setSourcesOpen(true);
+                    else {
+                      setIndexOpen(false);
+                      useReader.getState().closeVerse();
+                      setSourcesOpen(true);
+                    }
                   }}
                 >
                   i
                 </button>
               )}
+              <button
+                ref={aboutButtonRef}
+                type="button"
+                className={phone ? `${styles.secondary} ${styles.aboutControl}` : styles.secondary}
+                aria-label={phone ? "About" : undefined}
+                aria-pressed={aboutOpen}
+                aria-expanded={aboutOpen}
+                aria-controls="reader-welcome"
+                onClick={() => {
+                  if (aboutOpen) closeWelcome("about");
+                  else openAbout();
+                }}
+              >
+                About
+              </button>
             </nav>
           </div>
         </header>
@@ -464,6 +664,7 @@ export function Reader() {
             disabled={!canNext}
             onClick={() => {
               setSourcesOpen(false);
+              setAboutOpen(false);
               requestTurn(1);
             }}
           >
@@ -482,6 +683,7 @@ export function Reader() {
             disabled={!canPrev}
             onClick={() => {
               setSourcesOpen(false);
+              setAboutOpen(false);
               requestTurn(-1);
             }}
           >
@@ -502,6 +704,13 @@ export function Reader() {
 
       {isOpen && phone && sourcesOpen && (
         <SourcesSheet onClose={() => closeSources(true)} closeRef={sourcesCloseRef} />
+      )}
+
+      {welcomeOpen && (
+        <WelcomeDialog
+          onClose={() => closeWelcome(firstVisit ? "open" : "about")}
+          continueRef={welcomeContinueRef}
+        />
       )}
 
       {isOpen && segments.length > 0 && (
