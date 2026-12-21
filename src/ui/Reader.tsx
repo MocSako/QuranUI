@@ -24,12 +24,19 @@ const BAR_IDLE_MS = 4000;
 const READ_HINT_MS = 5000;
 const READ_HINT_KEY = "rehal:read-hint";
 const WELCOME_KEY = "rehal:welcome-seen";
+const CLOSE_HINT_MS = 5000;
+const CLOSE_HINT_KEY = "rehal:close-hint";
+const CLOSE_HINT_LIVE_KEY = "rehal:close-hint-live";
+const CLOSE_HINT_PHONE =
+  "Tap a numbered circle for the meaning. Tap the side arrows or drag from the outer edge to turn.";
+const CLOSE_HINT_WIDE =
+  "Tap a numbered circle for the meaning. Drag from the outer edge, or use Previous page and Next page.";
 
 const HOW_TO_READ = [
-  "Press Open Quran.",
+  "Tap Open Quran.",
   "Tap a page to bring it close.",
-  "Tap a verse marker for the meaning.",
-  "Drag from the outer edge toward the spine to turn, or use Previous and Next.",
+  "Tap a numbered circle for the meaning.",
+  "Drag from the outer edge toward the spine to turn, or use the turn buttons.",
   "Tap the page again to see both pages.",
   "Use Index to go to a surah, juz, or page.",
 ] as const;
@@ -61,6 +68,39 @@ function readHintSeen(): boolean {
 function writeHintSeen(): void {
   try {
     window.sessionStorage.setItem(READ_HINT_KEY, "seen");
+  } catch {
+    // Unavailable storage must not block reading.
+  }
+}
+
+function readCloseHintSeen(): boolean {
+  try {
+    return window.localStorage.getItem(CLOSE_HINT_KEY) === "seen";
+  } catch {
+    return true;
+  }
+}
+
+function writeCloseHintSeen(): void {
+  try {
+    window.localStorage.setItem(CLOSE_HINT_KEY, "seen");
+  } catch {
+    // Unavailable storage must not block reading.
+  }
+}
+
+function readCloseHintLive(): boolean {
+  try {
+    return window.sessionStorage.getItem(CLOSE_HINT_LIVE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCloseHintLive(live: boolean): void {
+  try {
+    if (live) window.sessionStorage.setItem(CLOSE_HINT_LIVE_KEY, "1");
+    else window.sessionStorage.removeItem(CLOSE_HINT_LIVE_KEY);
   } catch {
     // Unavailable storage must not block reading.
   }
@@ -300,6 +340,8 @@ export function Reader() {
   const leaves = useReader((s) => s.leaves);
   const position = useReader((s) => s.position);
   const focus = useReader((s) => s.focus);
+  const verse = useReader((s) => s.verse);
+  const turning = useReader((s) => s.turning);
   const barVisible = useReader((s) => s.barVisible);
   const navLock = useReader((s) => s.navLock);
   const coverState = useReader((s) => s.coverState);
@@ -321,6 +363,7 @@ export function Reader() {
   const [welcomeSeen, setWelcomeSeen] = useState(true);
   const [phone, setPhone] = useState(false);
   const [readHint, setReadHint] = useState(false);
+  const [closeHint, setCloseHint] = useState(false);
 
   const isOpen = coverState === "open";
   const firstVisit = sessionChecked && !welcomeSeen && coverState === "closed";
@@ -367,6 +410,23 @@ export function Reader() {
     }, READ_HINT_MS);
     return () => window.clearTimeout(id);
   }, [phone, isOpen, focus]);
+
+  useEffect(() => {
+    if (!isOpen || focus == null || verse != null || turning != null || indexOpen || sourcesOpen || aboutOpen) {
+      setCloseHint(false);
+      writeCloseHintLive(false);
+      return;
+    }
+    if (readCloseHintSeen() && !readCloseHintLive()) return;
+    writeCloseHintLive(true);
+    setCloseHint(true);
+    writeCloseHintSeen();
+    const id = window.setTimeout(() => {
+      setCloseHint(false);
+      writeCloseHintLive(false);
+    }, CLOSE_HINT_MS);
+    return () => window.clearTimeout(id);
+  }, [isOpen, focus, verse, turning, indexOpen, sourcesOpen, aboutOpen]);
 
   useEffect(() => {
     if (sourcesOpen) return;
@@ -516,6 +576,9 @@ export function Reader() {
         )}
         {isOpen && phone && readHint && focus == null && (
           <p className={styles.readHint}>Tap a page to read it.</p>
+        )}
+        {isOpen && closeHint && focus != null && (
+          <p className={styles.closeHint}>{phone ? CLOSE_HINT_PHONE : CLOSE_HINT_WIDE}</p>
         )}
       </div>
 

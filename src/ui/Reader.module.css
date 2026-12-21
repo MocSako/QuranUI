@@ -24,6 +24,26 @@
   z-index: 10;
 }
 
+.closeHint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  z-index: 6;
+  transform: translateX(-50%);
+  width: min(calc(100% - 2 * var(--gutter)), 360px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(14, 13, 12, 0.72);
+  color: var(--text);
+  font-size: var(--size-small);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
 .openButton {
   height: var(--control-height);
   padding: 0 24px;
@@ -753,6 +773,11 @@
     white-space: nowrap;
     pointer-events: none;
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  }
+
+  .closeHint {
+    bottom: 16px;
+    width: min(calc(100% - 2 * var(--gutter) - 96px), 320px);
   }
 
   .reader[data-index] .title {
