@@ -4,21 +4,13 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useDrag } from "@use-gesture/react";
 import * as THREE from "three";
-import { canTurnBack, canTurnForward, faceOn } from "@/book/leaves";
-import { markAt, pageMarks } from "@/book/pageTexture";
+import { canTurnBack, canTurnForward } from "@/book/leaves";
 import { PAGE_H, PAGE_W } from "@/scene/geometry";
 import type { LeafPoint } from "@/scene/curl";
 import { useReader } from "@/state/reader";
+import { createPageHit, type PageHit } from "./pageHit";
 import type { TurnEngine, TurnSide } from "./turn";
 import { tuning } from "./tuning";
-
-interface Hit {
-  /** Which half of the open book was hit: 1 is the left page, −1 the right. */
-  half: TurnSide;
-  /** Distance from the spine toward that page's outer edge, and height. */
-  d: number;
-  y: number;
-}
 
 interface Grab {
   side: TurnSide;
@@ -31,7 +23,7 @@ interface Grab {
 
 /** Pointer down on a page, waiting for enough travel to choose a turn. */
 interface Pending {
-  hit: Hit;
+  hit: PageHit;
   startXy: [number, number];
 }
 
@@ -61,65 +53,7 @@ export function useTurnInput(
   const grab = useRef<Grab | null>(null);
   const pending = useRef<Pending | null>(null);
   const fade = useRef<Crossfade | null>(null);
-  const tools = useMemo(
-    () => ({
-      ray: new THREE.Raycaster(),
-      ndc: new THREE.Vector2(),
-      plane: new THREE.Plane(),
-      normal: new THREE.Vector3(),
-      origin: new THREE.Vector3(),
-      point: new THREE.Vector3(),
-      q: new THREE.Quaternion(),
-    }),
-    [],
-  );
-
-  /** Where the pointer meets the plane of one half, in that half's frame. */
-  const project = (
-    clientX: number,
-    clientY: number,
-    half: TurnSide,
-  ): (LeafPoint & { dist: number }) | null => {
-    const group = half === 1 ? left.current : right.current;
-    if (!group) return null;
-    const rect = gl.domElement.getBoundingClientRect();
-    tools.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-    tools.ray.setFromCamera(tools.ndc, camera);
-    group.getWorldQuaternion(tools.q);
-    group.getWorldPosition(tools.origin);
-    tools.normal.set(0, 0, 1).applyQuaternion(tools.q);
-    tools.plane.setFromNormalAndCoplanarPoint(tools.normal, tools.origin);
-    if (!tools.ray.ray.intersectPlane(tools.plane, tools.point)) return null;
-    const dist = tools.ray.ray.origin.distanceTo(tools.point);
-    const local = group.worldToLocal(tools.point.clone());
-    return { d: -half * local.x, y: local.y, dist };
-  };
-
-  /** Texture point for a page-local hit. Left keeps canvas-left at the outer edge; the right face is flipped. */
-  const textureUv = (half: TurnSide, d: number, y: number): { u: number; v: number } => {
-    const v = (PAGE_H / 2 - y) / PAGE_H;
-    switch (half) {
-      case 1:
-        return { u: 1 - d / PAGE_W, v };
-      case -1:
-        return { u: d / PAGE_W, v };
-      default: {
-        const unreachable: never = half;
-        return unreachable;
-      }
-    }
-  };
-
-  /** The nearer of the two page planes that the ray actually hits. */
-  const hitBook = (clientX: number, clientY: number): Hit | null => {
-    let best: (Hit & { dist: number }) | null = null;
-    for (const half of [1, -1] as const) {
-      const p = project(clientX, clientY, half);
-      if (!p || p.d < 0 || p.d > PAGE_W || Math.abs(p.y) > PAGE_H / 2) continue;
-      if (!best || p.dist < best.dist) best = { half, d: p.d, y: p.y, dist: p.dist };
-    }
-    return best ? { half: best.half, d: best.d, y: best.y } : null;
-  };
+  const pageHit = useMemo(() => createPageHit(gl, camera, left, right), [gl, camera, left, right]);
 
   const publishMotion = (progress: number, side: TurnSide | null) => {
     // Quantize so chrome re-renders on visible steps without flooding React every subpixel.
@@ -159,7 +93,7 @@ export function useTurnInput(
 
   const beginGrab = (
     side: TurnSide,
-    hit: Hit,
+    hit: PageHit,
     startXy: [number, number],
     xy: [number, number],
     committed: boolean,
@@ -168,10 +102,11 @@ export function useTurnInput(
     const g: LeafPoint = { d: Math.max(hit.d, 0.35 * PAGE_W), y: hit.y };
     grab.current = { side, g, startXy, startY: hit.y, committed };
     pending.current = null;
+    s.clearHover();
     if (s.reducedMotion) return;
     s.setTurning(side);
     engine.grab(side, g, performance.now());
-    const projected = project(xy[0], xy[1], side);
+    const projected = pageHit.project(xy[0], xy[1], side);
     const leafY = projected?.y ?? hit.y;
     // The corner stays on the pointer. A fixed pixel ratio raced it to the spine.
     const qD = projected ? Math.min(g.d, projected.d) : g.d;
@@ -179,6 +114,70 @@ export function useTurnInput(
     publishMotion(engine.fold.progress, side);
     invalidate();
   };
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const fine = window.matchMedia("(pointer: fine)");
+
+    const resetCursor = () => {
+      if (canvas.style.cursor === "pointer") canvas.style.cursor = "";
+    };
+
+    const clearHover = () => {
+      useReader.getState().clearHover();
+      resetCursor();
+    };
+
+    const hoverReady = (): TurnSide | null => {
+      const s = useReader.getState();
+      if (
+        s.coverState !== "open" ||
+        s.focus === null ||
+        s.turning !== null ||
+        engine.phase !== "rest" ||
+        fade.current ||
+        grab.current ||
+        pending.current
+      ) {
+        return null;
+      }
+      return s.focus;
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || !fine.matches) return;
+      if (e.target !== canvas) {
+        clearHover();
+        return;
+      }
+      const focus = hoverReady();
+      if (focus === null) {
+        clearHover();
+        return;
+      }
+      const s = useReader.getState();
+      const mark = pageHit.markOnPage(e.clientX, e.clientY, s.leaves, s.position, focus);
+      if (!mark) {
+        clearHover();
+        return;
+      }
+      s.setHover({ surah: mark.surah, ayah: mark.ayah }, { x: e.clientX, y: e.clientY });
+      canvas.style.cursor = "pointer";
+    };
+
+    const onLeave = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      clearHover();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerleave", onLeave);
+      clearHover();
+    };
+  }, [engine, gl, pageHit]);
 
   useDrag(
     ({ first, last, tap, xy, initial, velocity: [vx], direction: [dx], event }) => {
@@ -194,22 +193,17 @@ export function useTurnInput(
         }
         pending.current = null;
         if (s.focus !== null) {
-          const hit = hitBook(xy[0], xy[1]);
-          if (hit && hit.half === s.focus && engine.phase === "rest" && !fade.current) {
-            const face = faceOn(s.leaves, s.position, hit.half);
-            if (face != null) {
-              const uv = textureUv(hit.half, hit.d, hit.y);
-              const mark = markAt(pageMarks(face), uv.u, uv.v);
-              if (mark) {
-                s.toggleVerse(mark.surah, mark.ayah);
-                return;
-              }
+          if (engine.phase === "rest" && !fade.current) {
+            const mark = pageHit.markOnPage(xy[0], xy[1], s.leaves, s.position, s.focus);
+            if (mark) {
+              s.toggleVerse(mark.surah, mark.ayah);
+              return;
             }
           }
           s.clearFocus();
           return;
         }
-        const hit = hitBook(xy[0], xy[1]);
+        const hit = pageHit.hitBook(xy[0], xy[1]);
         if (hit && engine.phase === "rest" && !fade.current) s.focusPage(hit.half);
         else (s.barVisible ? s.hideBar : s.showBar)();
         return;
@@ -221,8 +215,9 @@ export function useTurnInput(
       if (first) {
         grab.current = null;
         pending.current = null;
+        s.clearHover();
         if (engine.phase !== "rest" || fade.current) return;
-        const hit = hitBook(initial[0], initial[1]);
+        const hit = pageHit.hitBook(initial[0], initial[1]);
         if (!hit) return;
         pending.current = { hit, startXy: [initial[0], initial[1]] };
         return;
@@ -273,7 +268,7 @@ export function useTurnInput(
         return;
       }
 
-      const projected = project(xy[0], xy[1], held.side);
+      const projected = pageHit.project(xy[0], xy[1], held.side);
       const leafY = projected?.y ?? held.startY;
       const qD = projected ? Math.min(held.g.d, projected.d) : held.g.d - travel;
       engine.drag({ d: qD, y: leafY }, performance.now());

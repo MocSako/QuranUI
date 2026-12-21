@@ -16,6 +16,12 @@ export interface OpenVerse {
   ayah: number;
 }
 
+/** Client coordinates of the pointer that is over a verse circle. */
+export interface HoverPoint {
+  x: number;
+  y: number;
+}
+
 const SESSION_KEY = "rehal:tab-state";
 
 interface TabSession {
@@ -71,6 +77,10 @@ interface ReaderState {
   coverState: CoverState;
   /** Meaning open on the zoomed page, or null. */
   verse: OpenVerse | null;
+  /** Numbered circle under the mouse on a focused page, or null. */
+  hover: OpenVerse | null;
+  /** Pointer position for the hover label, or null. */
+  hoverPoint: HoverPoint | null;
 
   setTurning: (side: TurnSide | null) => void;
   setTurnMotion: (progress: number, side: TurnSide | null) => void;
@@ -90,6 +100,8 @@ interface ReaderState {
   /** Opens that verse, or closes it when it is already open. */
   toggleVerse: (surah: number, ayah: number) => void;
   closeVerse: () => void;
+  setHover: (hover: OpenVerse, point: HoverPoint) => void;
+  clearHover: () => void;
   openBook: () => void;
   finishOpening: () => void;
   restoreSession: () => void;
@@ -109,12 +121,14 @@ export const useReader = create<ReaderState>((set, get) => ({
   reducedMotion: false,
   coverState: "closed",
   verse: null,
+  hover: null,
+  hoverPoint: null,
 
   setTurning: (turning) =>
     set(
       turning === null
         ? { turning, turnProgress: 0, turnSide: null }
-        : { turning, turnSide: turning, verse: null },
+        : { turning, turnSide: turning, verse: null, hover: null, hoverPoint: null },
     ),
   setTurnMotion: (turnProgress, turnSide) => set({ turnProgress, turnSide }),
   land: (side) =>
@@ -129,6 +143,8 @@ export const useReader = create<ReaderState>((set, get) => ({
         focus: s.pendingFocus ?? s.focus,
         pendingFocus: null,
         verse: null,
+        hover: null,
+        hoverPoint: null,
       };
     }),
   requestTurn: (side) => {
@@ -144,13 +160,15 @@ export const useReader = create<ReaderState>((set, get) => ({
   clearRequest: () => set({ request: null }),
   focusPage: (side) => {
     if (get().coverState !== "open") return;
-    set((s) => ({ focus: side, barVisible: s.navLock === "shown" }));
+    set((s) => ({ focus: side, barVisible: s.navLock === "shown", hover: null, hoverPoint: null }));
   },
   clearFocus: () =>
     set((s) => ({
       focus: null,
       pendingFocus: null,
       verse: null,
+      hover: null,
+      hoverPoint: null,
       barVisible: s.navLock !== "hidden",
     })),
   step: (dir) => {
@@ -172,6 +190,8 @@ export const useReader = create<ReaderState>((set, get) => ({
       focus: null,
       pendingFocus: null,
       verse: null,
+      hover: null,
+      hoverPoint: null,
     });
   },
   goToSurah: (n) => {
@@ -197,6 +217,16 @@ export const useReader = create<ReaderState>((set, get) => ({
       verse: s.verse?.surah === surah && s.verse.ayah === ayah ? null : { surah, ayah },
     })),
   closeVerse: () => set({ verse: null }),
+  setHover: (hover, hoverPoint) =>
+    set((s) => {
+      const sameAyah = s.hover?.surah === hover.surah && s.hover.ayah === hover.ayah;
+      const samePoint = s.hoverPoint?.x === hoverPoint.x && s.hoverPoint?.y === hoverPoint.y;
+      if (sameAyah && samePoint) return s;
+      // Keep the ayah object stable so page textures redraw only when the circle changes.
+      return { hover: sameAyah ? s.hover : hover, hoverPoint };
+    }),
+  clearHover: () =>
+    set((s) => (s.hover === null && s.hoverPoint === null ? s : { hover: null, hoverPoint: null })),
   openBook: () => {
     const s = get();
     if (s.coverState !== "closed") return;
@@ -225,6 +255,8 @@ export const useReader = create<ReaderState>((set, get) => ({
       request: null,
       focus: null,
       pendingFocus: null,
+      hover: null,
+      hoverPoint: null,
     });
   },
 }));

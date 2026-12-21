@@ -16,12 +16,16 @@ import { useReader } from "@/state/reader";
 const PAGE_CANVAS = "pageCanvas";
 const BAKED_AYAH = "bakedAyah";
 
-function ayahKey(open: PaintedAyah | null): string {
-  return open ? `${open.surah}:${open.ayah}` : "";
+function ayahKey(verse: PaintedAyah | null): string {
+  return verse ? `${verse.surah}:${verse.ayah}` : "";
 }
 
-/** The open ayah, when this face actually prints it. */
-function openOnPage(page: BookPage, verse: PaintedAyah | null): PaintedAyah | null {
+function paintKey(open: PaintedAyah | null, hover: PaintedAyah | null): string {
+  return `${ayahKey(open)}|${ayahKey(hover)}`;
+}
+
+/** The verse, when this face actually prints it. */
+function ayahOnPage(page: BookPage, verse: PaintedAyah | null): PaintedAyah | null {
   if (!verse) return null;
   const onPage = page.segments.some(
     (seg) => seg.surah === verse.surah && verse.ayah >= seg.start && verse.ayah <= seg.end,
@@ -51,7 +55,7 @@ function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2
   return t;
 }
 
-/** Repaint one cached face so the open ayah uses deep gold, or the ink returns. */
+/** Repaint one cached face so the open ayah and hovered ring stay current. */
 function redrawFace(
   tex: THREE.Texture,
   bookPage: number,
@@ -59,14 +63,16 @@ function redrawFace(
   family: string,
   latin: string,
   verse: PaintedAyah | null,
+  hover: PaintedAyah | null,
 ): boolean {
   const canvas = tex.userData[PAGE_CANVAS] as HTMLCanvasElement | undefined;
   const ctx = canvas?.getContext("2d");
   if (!canvas || !ctx) return false;
-  const open = openOnPage(page, verse);
-  const key = ayahKey(open);
+  const open = ayahOnPage(page, verse);
+  const hovered = ayahOnPage(page, hover);
+  const key = paintKey(open, hovered);
   if (tex.userData[BAKED_AYAH] === key) return false;
-  setPageMarks(bookPage, drawBookPage(ctx, canvas.width, canvas.height, page, family, latin, open));
+  setPageMarks(bookPage, drawBookPage(ctx, canvas.width, canvas.height, page, family, latin, open, hovered));
   tex.userData[BAKED_AYAH] = key;
   tex.needsUpdate = true;
   return true;
@@ -105,8 +111,11 @@ export function usePageTextures(): PageTextures {
   const invalidate = useThree((s) => s.invalidate);
   const position = useReader((s) => s.position);
   const verse = useReader((s) => s.verse);
+  const hover = useReader((s) => s.hover);
   const verseRef = useRef(verse);
   verseRef.current = verse;
+  const hoverRef = useRef(hover);
+  hoverRef.current = hover;
   const anisotropy = gl.capabilities.getMaxAnisotropy();
   const size = useMemo(textureSize, []);
   const cache = useRef(new Map<number, THREE.Texture>());
@@ -127,11 +136,12 @@ export function usePageTextures(): PageTextures {
     const paint = (n: number) => {
       const page = BOOK_PAGES[n - 1];
       if (!page) return;
-      const open = openOnPage(page, verseRef.current);
+      const open = ayahOnPage(page, verseRef.current);
+      const hovered = ayahOnPage(page, hoverRef.current);
       const tex = canvasTexture(size[0], size[1], (ctx) => {
-        setPageMarks(n, drawBookPage(ctx, size[0], size[1], page, family, latin, open));
+        setPageMarks(n, drawBookPage(ctx, size[0], size[1], page, family, latin, open, hovered));
       }, anisotropy);
-      tex.userData[BAKED_AYAH] = ayahKey(open);
+      tex.userData[BAKED_AYAH] = paintKey(open, hovered);
       cache.current.set(n, tex);
     };
 
@@ -186,10 +196,10 @@ export function usePageTextures(): PageTextures {
     for (const [n, tex] of cache.current) {
       const page = BOOK_PAGES[n - 1];
       if (!page) continue;
-      if (redrawFace(tex, n, page, family, latin, verse)) dirty = true;
+      if (redrawFace(tex, n, page, family, latin, verse, hover)) dirty = true;
     }
     if (dirty) invalidate();
-  }, [verse, invalidate]);
+  }, [verse, hover, invalidate]);
 
   useEffect(
     () => () => {

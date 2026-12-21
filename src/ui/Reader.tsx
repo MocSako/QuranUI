@@ -184,6 +184,42 @@ function TitleChrome() {
   );
 }
 
+function HoverMeaning() {
+  const hover = useReader((s) => s.hover);
+  const point = useReader((s) => s.hoverPoint);
+  const verse = useReader((s) => s.verse);
+  const focus = useReader((s) => s.focus);
+  const labelRef = useRef<HTMLParagraphElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!point || !labelRef.current) return;
+    const el = labelRef.current;
+    const pad = 8;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    let left = point.x - w / 2;
+    let top = point.y - h - 36;
+    if (top < pad) top = point.y + 28;
+    left = Math.max(pad, Math.min(left, window.innerWidth - w - pad));
+    top = Math.max(pad, Math.min(top, window.innerHeight - h - pad));
+    setPos({ left, top });
+  }, [point, hover, verse]);
+
+  if (!hover || !point || focus == null) return null;
+  const open = verse?.surah === hover.surah && verse.ayah === hover.ayah;
+  return (
+    <p
+      ref={labelRef}
+      className={styles.hoverMeaning}
+      style={{ left: pos?.left ?? point.x, top: pos?.top ?? point.y, visibility: pos ? "visible" : "hidden" }}
+      aria-hidden="true"
+    >
+      {open ? "Hide meaning" : "English meaning"}
+    </p>
+  );
+}
+
 function VerseCard() {
   const verse = useReader((s) => s.verse);
   const focus = useReader((s) => s.focus);
@@ -704,6 +740,7 @@ export function Reader() {
         </header>
       )}
 
+      {isOpen && <HoverMeaning />}
       {isOpen && <VerseCard />}
 
       {isOpen && phone && focus != null && navLock !== "hidden" && (

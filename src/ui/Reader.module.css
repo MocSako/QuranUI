@@ -44,6 +44,22 @@
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
 }
 
+.hoverMeaning {
+  position: fixed;
+  z-index: 6;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(14, 13, 12, 0.72);
+  color: var(--text);
+  font-size: var(--size-small);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
 .openButton {
   height: var(--control-height);
   padding: 0 24px;

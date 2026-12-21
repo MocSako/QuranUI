@@ -14,6 +14,7 @@ const GOLD = "#a8823a";
 const GOLD_DEEP = "#7d5d24";
 const BAND = "#eadab4";
 const CARTOUCHE = "#e7d4a8";
+const GOLD_WASH = "#e4c06a";
 
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
@@ -197,17 +198,19 @@ function drawMarker(
   n: number,
   font: string,
   digits: "arabic" | "western",
+  hovered: boolean,
 ): void {
   const u = s / 70;
-  ctx.fillStyle = PAPER;
-  ctx.strokeStyle = GOLD;
-  ctx.lineWidth = 2.4 * u;
+  const outer = s * (hovered ? 0.5 : 0.44);
+  ctx.fillStyle = hovered ? GOLD_WASH : PAPER;
+  ctx.strokeStyle = hovered ? GOLD_DEEP : GOLD;
+  ctx.lineWidth = (hovered ? 4.2 : 2.4) * u;
   ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.44, 0, Math.PI * 2);
+  ctx.arc(cx, cy, outer, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.strokeStyle = GOLD_DEEP;
-  ctx.lineWidth = 1 * u;
+  ctx.lineWidth = (hovered ? 1.6 : 1) * u;
   ctx.beginPath();
   ctx.arc(cx, cy, s * 0.35, 0, Math.PI * 2);
   ctx.stroke();
@@ -343,6 +346,7 @@ function paintLines(
   pageH: number,
   marks: AyahMark[],
   open: PaintedAyah | null,
+  hover: PaintedAyah | null,
 ): number {
   const width = frame.textRight - frame.textLeft;
   const cx = (frame.textLeft + frame.textRight) / 2;
@@ -367,7 +371,8 @@ function paintLines(
       } else {
         const mx = x + (rtl ? -t.width / 2 : t.width / 2);
         const my = baseline - s * (rtl ? 0.28 : 0.22);
-        drawMarker(ctx, mx, my, s, t.n, font, rtl ? "arabic" : "western");
+        const hovered = hover != null && t.surah === hover.surah && t.n === hover.ayah;
+        drawMarker(ctx, mx, my, s, t.n, font, rtl ? "arabic" : "western", hovered);
         const hit = s * 0.44 * 1.5;
         marks.push({ surah: t.surah, ayah: t.n, u: mx / pageW, v: my / pageH, rx: hit / pageW, ry: hit / pageH });
       }
@@ -460,6 +465,7 @@ function drawMushafPage(
   font: string,
   rtl: boolean,
   open: PaintedAyah | null,
+  hover: PaintedAyah | null,
 ): AyahMark[] {
   const marks: AyahMark[] = [];
   drawPaper(ctx, w, h, page.mushafPage * 31 + (rtl ? 7 : 19));
@@ -506,7 +512,7 @@ function drawMushafPage(
         break;
       }
       case "lines": {
-        y = paintLines(ctx, b.lines, frame, y, s, lh, space, font, rtl, w, h, marks, open);
+        y = paintLines(ctx, b.lines, frame, y, s, lh, space, font, rtl, w, h, marks, open, hover);
         y += gap;
         break;
       }
@@ -536,7 +542,7 @@ function drawMushafPage(
 }
 
 /** Bump when on-page type metrics change so texture caches redraw. */
-export const PAGE_DRAW_REVISION = 7;
+export const PAGE_DRAW_REVISION = 9;
 
 /** Draws one printed face: Arabic or its facing transliteration. */
 export function drawBookPage(
@@ -547,12 +553,13 @@ export function drawBookPage(
   arabicFont: string,
   latinFont: string,
   open: PaintedAyah | null = null,
+  hover: PaintedAyah | null = null,
 ): AyahMark[] {
   switch (page.kind) {
     case "arabic":
-      return drawMushafPage(ctx, w, h, page, arabicFont, true, open);
+      return drawMushafPage(ctx, w, h, page, arabicFont, true, open, hover);
     case "transliteration":
-      return drawMushafPage(ctx, w, h, page, latinFont, false, open);
+      return drawMushafPage(ctx, w, h, page, latinFont, false, open, hover);
     default: {
       const unreachable: never = page.kind;
       throw new Error(`Unknown page ${unreachable}`);
