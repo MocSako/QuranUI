@@ -297,9 +297,58 @@ function SourcesSheet({
   );
 }
 
+/** The film plays once, silently, then rests on its last frame. Tapping it pauses or replays. */
+function WelcomeFilm() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (useReader.getState().reducedMotion) return;
+    // A browser that refuses autoplay leaves the poster and the play button.
+    videoRef.current?.play().catch(() => {});
+  }, []);
+
+  function toggle() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+  }
+
+  return (
+    <div className={styles.welcomeFilm}>
+      <video
+        ref={videoRef}
+        src="/welcome.mp4"
+        poster="/welcome.jpg"
+        width={1080}
+        height={608}
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <button
+        type="button"
+        className={styles.welcomeFilmToggle}
+        data-playing={playing || undefined}
+        aria-label={playing ? "Pause the film" : "Play the film"}
+        onClick={toggle}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5l11 7-11 7z" />}
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 function WelcomeDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
+  const [step, setStep] = useState<"greeting" | "how">("greeting");
 
   useEffect(() => {
     continueRef.current?.focus();
@@ -321,35 +370,52 @@ function WelcomeDialog({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="welcome-greeting"
       >
-        <p id="welcome-greeting" className={styles.welcomeGreeting} lang="ar" dir="rtl">
-          السلام عليكم
-        </p>
-        <p className={styles.welcomeGreetingLatin}>Assalamu alaikum</p>
-        <p className={styles.welcomeIntro}>
-          I'm Moctar. I made this so you can read the Quran with the feeling of sitting with the book itself: the
-          closed cover, the pages that turn, the quiet of being with a mushaf. It is also meant to carry the feeling
-          of being in the presence of Makkah, the holiest land in the world. The aim is that presence, and the
-          intention that comes with it.
-        </p>
-        <p className={styles.welcomeHowLabel}>How to read</p>
-        <ul className={styles.welcomeHow}>
-          {HOW_TO_READ.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <p className={styles.welcomeDua}>
-          May Allah bless your journey in learning the Quran. Jazakallah khairan (
-          <span className={styles.welcomeDuaArabic} lang="ar">
-            جَزَاكَ ٱللَّٰهُ خَيْرًا
-          </span>
-          )
-        </p>
+        <WelcomeFilm />
+        {/* Both steps share one cell, so the pop-up keeps its height and the buttons stay put. */}
+        <div className={styles.welcomeSteps} aria-live="polite">
+          <div data-hidden={step !== "greeting" || undefined}>
+            <p id="welcome-greeting" className={styles.welcomeGreeting} lang="ar" dir="rtl">
+              السلام عليكم
+            </p>
+            <p className={styles.welcomeGreetingLatin}>Assalamu alaikum</p>
+            <p className={styles.welcomeIntro}>
+              I'm Moctar. I made this so you can read the Quran with the feeling of sitting with the book itself: the
+              closed cover, the pages that turn, the quiet of being with a mushaf. It is also meant to carry the feeling
+              of being in the presence of Makkah, the holiest land in the world. The aim is that presence, and the
+              intention that comes with it.
+            </p>
+          </div>
+          <div data-hidden={step !== "how" || undefined}>
+            <p className={styles.welcomeHowLabel}>How to read</p>
+            <ul className={styles.welcomeHow}>
+              {HOW_TO_READ.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className={styles.welcomeDua}>
+              May Allah bless your journey in learning the Quran. Jazakallah khairan (
+              <span className={styles.welcomeDuaArabic} lang="ar">
+                جَزَاكَ ٱللَّٰهُ خَيْرًا
+              </span>
+              )
+            </p>
+          </div>
+        </div>
         <div className={styles.welcomeActions}>
-          <button type="button" className={styles.secondary} onClick={onClose}>
-            Close
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={step === "how" ? () => setStep("greeting") : onClose}
+          >
+            {step === "how" ? "Back" : "Close"}
           </button>
-          <button ref={continueRef} type="button" className={styles.openButton} onClick={onClose}>
-            Continue
+          <button
+            ref={continueRef}
+            type="button"
+            className={styles.openButton}
+            onClick={step === "how" ? onClose : () => setStep("how")}
+          >
+            {step === "how" ? "Done" : "How to read"}
           </button>
         </div>
       </div>
